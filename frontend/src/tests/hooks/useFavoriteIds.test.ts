@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 
 const mockFetchFavorites = vi.fn();
 
@@ -93,5 +93,26 @@ describe("useFavoriteIds", () => {
         await waitFor(() => {
             expect(result.current.favoriteIds.has(10)).toBe(true);
         });
+    });
+
+    it("refetch limpia el error y recarga los ids", async () => {
+        mockFetchFavorites.mockRejectedValueOnce(new Error("fail"));
+
+        const { result } = renderHook(() => useFavoriteIds());
+
+        await waitFor(() => {
+            expect(result.current.error).toBe(true);
+        });
+
+        mockFetchFavorites.mockResolvedValueOnce([
+            { seriesId: 7, status: "reading" },
+        ]);
+
+        await act(async () => {
+            await result.current.refetch();
+        });
+
+        expect(result.current.error).toBe(false);
+        expect(result.current.favoriteIds.has(7)).toBe(true);
     });
 });

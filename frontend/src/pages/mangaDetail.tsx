@@ -245,6 +245,8 @@ export default function MangaDetail() {
     const {
         status: favStatus,
         loading: favLoading,
+        unknown: favUnknown,
+        reload: reloadFav,
         save: saveFav,
         remove: removeFav,
     } = useFavorite(series?.id ?? 0);
@@ -553,76 +555,83 @@ export default function MangaDetail() {
 
                             {/* Favorito */}
                             {!favLoading && (
-                                <div className="flex items-center gap-2 mb-4">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={async () => {
-                                            try {
-                                                if (favStatus) {
-                                                    await removeFav();
-                                                    toast.success("Favorito eliminado");
-                                                } else {
-                                                    await saveFav("Siguiendo");
-                                                    toast.success("Añadido a favoritos");
+                                <div className="flex items-center gap-2 mb-4 flex-wrap">
+                                    {favUnknown ? (
+                                        <>
+                                            <p className="text-sm text-muted-foreground">
+                                                No se pudo cargar tu estado de favorito.
+                                            </p>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={reloadFav}
+                                            >
+                                                Reintentar
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={async () => {
+                                                    if (favStatus) {
+                                                        if (await removeFav()) {
+                                                            toast.success("Favorito eliminado");
+                                                        }
+                                                    } else if (await saveFav("Siguiendo")) {
+                                                        toast.success("Añadido a favoritos");
+                                                    }
+                                                }}
+                                                className={
+                                                    favStatus
+                                                        ? "border-rose-500/30 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+                                                        : ""
                                                 }
-                                            } catch {
-                                                toast.error("Error al cambiar favorito");
-                                            }
-                                        }}
-                                        className={
-                                            favStatus
-                                                ? "border-rose-500/30 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
-                                                : ""
-                                        }
-                                    >
-                                        <Heart
-                                            className={`h-4 w-4 ${favStatus ? "fill-rose-500" : ""}`}
-                                        />
-                                        {favStatus ?? "Guardar"}
-                                    </Button>
+                                            >
+                                                <Heart
+                                                    className={`h-4 w-4 ${favStatus ? "fill-rose-500" : ""}`}
+                                                />
+                                                {favStatus ?? "Guardar"}
+                                            </Button>
 
-                                    {favStatus && (
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="text-xs"
-                                                >
-                                                    {favStatus}
-                                                    <ChevronDown className="ml-2 h-3 w-3 opacity-70" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                    onClick={async () => {
-                                                        try {
-                                                            await saveFav("Siguiendo");
-                                                            toast.success("Marcado como Siguiendo");
-                                                        } catch {
-                                                            toast.error("Error al actualizar");
-                                                        }
-                                                    }}
-                                                    className="cursor-pointer"
-                                                >
-                                                    Siguiendo
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem
-                                                    onClick={async () => {
-                                                        try {
-                                                            await saveFav("Terminado");
-                                                            toast.success("Marcado como Terminado");
-                                                        } catch {
-                                                            toast.error("Error al actualizar");
-                                                        }
-                                                    }}
-                                                    className="cursor-pointer"
-                                                >
-                                                    Terminado
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                            {favStatus && (
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-xs"
+                                                        >
+                                                            {favStatus}
+                                                            <ChevronDown className="ml-2 h-3 w-3 opacity-70" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem
+                                                            onClick={async () => {
+                                                                if (await saveFav("Siguiendo")) {
+                                                                    toast.success("Marcado como Siguiendo");
+                                                                }
+                                                            }}
+                                                            className="cursor-pointer"
+                                                        >
+                                                            Siguiendo
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={async () => {
+                                                                if (await saveFav("Terminado")) {
+                                                                    toast.success("Marcado como Terminado");
+                                                                }
+                                                            }}
+                                                            className="cursor-pointer"
+                                                        >
+                                                            Terminado
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            )}
+                                        </>
                                     )}
 
                                     <Button

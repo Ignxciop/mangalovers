@@ -26,9 +26,11 @@ import {
     ChevronRight,
     Trophy,
     Search,
+    TriangleAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PullToRefresh } from "@/components/pullToRefresh";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useViewportGrid } from "@/hooks/useViewportGrid";
@@ -290,7 +292,7 @@ export default function Home() {
     const [loadingRecommended, setLoadingRecommended] = useState(false);
     const [activityMap, setActivityMap] = useState<Record<number, { userId: string; name: string; lastname: string; alias: string | null; avatarUrl: string | null }[]>>({});
     const [recActivityMap, setRecActivityMap] = useState<Record<number, { userId: string; name: string; lastname: string; alias: string | null; avatarUrl: string | null }[]>>({});
-    const { favoriteIds } = useFavoriteIds();
+    const { favoriteIds, error: favoriteIdsError, refetch: refetchFavoriteIds } = useFavoriteIds();
     const { columns, latestItems, isMobile } = useViewportGrid();
     const gridColumns = isMobile ? 2 : columns;
     const latestGridRef = useRef<HTMLDivElement | null>(null);
@@ -451,6 +453,24 @@ export default function Home() {
                             </h2>
                         </div>
 
+                        {favoriteIdsError && (
+                            <Alert variant="destructive" className="mb-4">
+                                <TriangleAlert aria-hidden="true" />
+                                <AlertTitle>No se pudo cargar el estado de tus favoritos</AlertTitle>
+                                <AlertDescription>
+                                    <p>Los corazones pueden no coincidir con tus favoritos reales.</p>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-2"
+                                        onClick={refetchFavoriteIds}
+                                    >
+                                        Reintentar
+                                    </Button>
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
                         {error && (
                             <div className="flex flex-col items-center justify-center py-16 gap-3 text-center" role="alert">
                                 <p className="text-muted-foreground text-sm">
@@ -475,7 +495,7 @@ export default function Home() {
                                           key={manga.id}
                                           manga={manga}
                                           index={i}
-                                          isFavorited={favoriteIds.has(manga.id)}
+                                          isFavorited={favoriteIdsError ? undefined : favoriteIds.has(manga.id)}
                                           friends={activityMap[manga.id] ?? []}
                                       />
                                   ))}

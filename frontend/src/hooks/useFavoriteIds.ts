@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchFavorites } from "@/api/manga";
 import { useAuthStore } from "@/store/authStore";
+
+function extractFavoriteIds(res: unknown): Set<number> {
+    const payload = res as { data?: unknown } | null;
+    const list = (payload?.data ?? res ?? []) as Array<{ seriesId: number }>;
+    return new Set(list.map((f) => f.seriesId));
+}
 
 export function useFavoriteIds() {
     const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -9,25 +15,37 @@ export function useFavoriteIds() {
 
     const prevAuthRef = useRef(isAuthenticated);
 
+    const load = useCallback(async () => {
+        try {
+            const res = await fetchFavorites();
+            setFavoriteIds(extractFavoriteIds(res));
+            setError(false);
+        } catch {
+            setError(true);
+        }
+    }, []);
+
     useEffect(() => {
         if (!isAuthenticated) {
             if (prevAuthRef.current) {
-                queueMicrotask(() => setFavoriteIds(new Set()));
+                queueMicrotask(() => {
+                    setFavoriteIds(new Set());
+                    setError(false);
+                });
             }
             prevAuthRef.current = false;
             return;
         }
 
         prevAuthRef.current = true;
+
         fetchFavorites()
             .then((res) => {
-                const ids = (res.data ?? res ?? []).map(
-                    (f: { seriesId: number }) => f.seriesId,
-                );
-                setFavoriteIds(new Set(ids));
+                setFavoriteIds(extractFavoriteIds(res));
+                setError(false);
             })
             .catch(() => setError(true));
     }, [isAuthenticated]);
 
-    return { favoriteIds, error };
+    return { favoriteIds, error, refetch: load };
 }

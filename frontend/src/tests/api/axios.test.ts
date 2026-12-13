@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/tests/mocks/server";
-import { api } from "@/api/axios";
+import { api, getApiErrorMessage, getRateLimitInfo } from "@/api/axios";
 import { useAuthStore } from "@/store/authStore";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4008/api";
@@ -71,6 +71,62 @@ describe("response interceptor", () => {
         );
 
         await expect(api.get("/server-error")).rejects.toThrow();
+    });
+
+    it("expone el mensaje del backend y Retry-After en un 429", async () => {
+        server.use(
+            http.get(`${API_URL}/rate-limited`, () =>
+                HttpResponse.json(
+                    { success: false, message: "Demasiados cambios en favoritos" },
+                    { status: 429, headers: { "Retry-After": "3600" } },
+                ),
+            ),
+        );
+
+        const error = await api.get("/rate-limited").catch((err) => err);
+
+        expect(getRateLimitInfo(error)).toEqual({
+            message: "Demasiados cambios en favoritos",
+            retryAfterSeconds: 3600,
+        });
+        expect(getApiErrorMessage(error, "fallback")).toBe("Demasiados cambios en favoritos");
+    });
+
+    it("usa el mensaje por defecto cuando el 429 no trae body", async () => {
+        server.use(
+            http.get(`${API_URL}/rate-limited-empty`, () =>
+                new HttpResponse(null, { status: 429 }),
+            ),
+        );
+
+        const error = await api.get("/rate-limited-empty").catch((err) => err);
+
+        expect(getRateLimitInfo(error)).toEqual({
+            message: "Demasiadas solicitudes. Intenta de nuevo más tarde.",
+            retryAfterSeconds: null,
+        });
+    });
+
+    it("no intenta refrescar el token en un 429", async () => {
+        let refreshCalls = 0;
+
+        server.use(
+            http.post(`${API_URL}/auth/refresh`, () => {
+                refreshCalls++;
+                return HttpResponse.json({
+                    data: { accessToken: "new-token", user: mockUser },
+                });
+            }),
+            http.get(`${API_URL}/rate-limited-auth`, () =>
+                HttpResponse.json(
+                    { success: false, message: "Demasiadas solicitudes" },
+                    { status: 429 },
+                ),
+            ),
+        );
+
+        await expect(api.get("/rate-limited-auth")).rejects.toThrow();
+        expect(refreshCalls).toBe(0);
     });
 
     it("no intercepta 401 en rutas /auth/", async () => {

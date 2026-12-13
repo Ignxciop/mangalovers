@@ -1,9 +1,10 @@
 import { SEO } from "@/components/seo";
 import { JsonLd } from "@/components/jsonld";
-import { Search, BookOpen, Eye, Heart, SlidersHorizontal, Ban, X } from "lucide-react";
+import { Search, BookOpen, Eye, Heart, SlidersHorizontal, Ban, X, TriangleAlert } from "lucide-react";
 import { CoverImage } from "@/components/coverImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { FilterDrawer } from "@/components/FilterDrawer";
 import {
@@ -36,7 +37,7 @@ const MangaListItem = memo(function MangaListItem({
     friends,
 }: {
     manga: Manga;
-    isFavorited: boolean;
+    isFavorited?: boolean;
     backUrl: string;
     friends: { userId: string; name: string; lastname: string; alias: string | null; avatarUrl: string | null }[];
 }) {
@@ -373,7 +374,7 @@ export default function MangaList() {
 
     const mangas = data?.data ?? [];
     const user = useAuthStore((s) => s.user);
-    const { favoriteIds } = useFavoriteIds();
+    const { favoriteIds, error: favoriteIdsError, refetch: refetchFavoriteIds } = useFavoriteIds();
     const [activityMap, setActivityMap] = useState<Record<number, { userId: string; name: string; lastname: string; alias: string | null; avatarUrl: string | null }[]>>({});
 
     useEffect(() => {
@@ -664,6 +665,23 @@ export default function MangaList() {
                         setPage={setPage}
                     />
                 </div>
+                {favoriteIdsError && (
+                    <Alert variant="destructive" className="mb-4">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle>No se pudo cargar el estado de tus favoritos</AlertTitle>
+                        <AlertDescription>
+                            <p>Los corazones pueden no coincidir con tus favoritos reales.</p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2"
+                                onClick={refetchFavoriteIds}
+                            >
+                                Reintentar
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <div ref={mangaGridRef} className="grid gap-3" style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}>
                     {loading &&
                         Array.from({ length: limit }).map((_, i) => (
@@ -692,7 +710,7 @@ export default function MangaList() {
                         <MangaListItem
                             key={manga.id}
                             manga={manga}
-                            isFavorited={favoriteIds.has(manga.id)}
+                            isFavorited={favoriteIdsError ? undefined : favoriteIds.has(manga.id)}
                             backUrl={backUrl}
                             friends={activityMap[manga.id] ?? []}
                         />

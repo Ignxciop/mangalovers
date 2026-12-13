@@ -6,13 +6,12 @@ services:
             context: ./backend
             dockerfile: Dockerfile
         restart: unless-stopped
-        ports:
-            - "4008:4008"
         volumes:
             - avatars:/app/uploads/avatars
         environment:
             NODE_ENV: production
             PORT: 4008
+            TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
             DATABASE_URL: ${DATABASE_URL}
             JWT_SECRET: ${JWT_SECRET}
             JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
@@ -35,7 +34,7 @@ services:
                 VITE_API_URL: "/api"
         restart: unless-stopped
         ports:
-            - "4007:4007"
+            - "127.0.0.1:4007:4007"
         depends_on:
             backend:
                 condition: service_healthy
