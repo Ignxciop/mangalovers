@@ -21,6 +21,30 @@ api.interceptors.request.use(
     (error) => Promise.reject(error),
 );
 
+export type RateLimitInfo = {
+    message: string;
+    retryAfterSeconds: number | null;
+};
+
+type RateLimitedError = { rateLimit?: RateLimitInfo };
+
+const DEFAULT_RATE_LIMIT_MESSAGE = "Demasiadas solicitudes. Intenta de nuevo más tarde.";
+
+export function getRateLimitInfo(error: unknown): RateLimitInfo | null {
+    if (!axios.isAxiosError(error)) return null;
+    return (error as typeof error & RateLimitedError).rateLimit ?? null;
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+    if (axios.isAxiosError(error)) {
+        const data = error.response?.data as { message?: unknown } | null | undefined;
+        if (typeof data?.message === "string" && data.message.trim().length > 0) {
+            return data.message;
+        }
+    }
+    return fallback;
+}
+
 let isRefreshing = false;
 let failedQueue: Array<{
     resolve: (value: string) => void;
@@ -41,9 +65,24 @@ const processQueue = (error: unknown, token: string | null = null) => {
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
+        if (axios.isAxiosError(error) && error.response?.status === 429) {
+            const data = error.response.data as { message?: unknown } | null | undefined;
+            const header = error.response.headers?.["retry-after"];
+            const retryAfterSeconds = Number.parseInt(String(header ?? ""), 10);
+
+            (error as typeof error & RateLimitedError).rateLimit = {
+                message: typeof data?.message === "string" && data.message.trim().length > 0
+                    ? data.message
+                    : DEFAULT_RATE_LIMIT_MESSAGE,
+                retryAfterSeconds: Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : null,
+            };
+
+            return Promise.reject(error);
+        }
+
         const originalRequest = error.config;
 
-        if (error.response?.status !== 401 || originalRequest._retry) {
+        if (error.response?.status !== 401 || !originalRequest || originalRequest._retry) {
             return Promise.reject(error);
         }
 

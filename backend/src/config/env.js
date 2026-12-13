@@ -10,8 +10,25 @@ function requireEnv(key) {
     return value;
 }
 
+const ENVIRONMENT = process.env.ENVIRONMENT || process.env.NODE_ENV || "development";
+
+function parseTrustProxyHops() {
+    const fallback = ENVIRONMENT === "production" ? 2 : 1;
+    const raw = process.env.TRUST_PROXY_HOPS;
+
+    if (raw === undefined || raw.trim() === "") return fallback;
+
+    const hops = Number(raw);
+    if (!Number.isInteger(hops) || hops < 0) {
+        throw new Error("La variable de entorno TRUST_PROXY_HOPS debe ser un entero mayor o igual a 0");
+    }
+
+    return hops;
+}
+
 export const config = {
-    ENVIRONMENT: process.env.ENVIRONMENT || process.env.NODE_ENV || "development",
+    ENVIRONMENT,
+    TRUST_PROXY_HOPS: parseTrustProxyHops(),
     PORT: process.env.PORT || 3000,
     JWT_SECRET: requireEnv("JWT_SECRET"),
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "15m",

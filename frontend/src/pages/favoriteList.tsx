@@ -14,7 +14,9 @@ import {
     Eye,
     Search,
     SlidersHorizontal,
+    TriangleAlert,
 } from "lucide-react";
+import { getApiErrorMessage } from "@/api/axios";
 import { useHeader } from "@/context/headerContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -33,6 +35,7 @@ import {
 import { FilterDrawer } from "@/components/FilterDrawer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 import {
     AlertDialog,
@@ -242,6 +245,7 @@ export default function FavoritesList() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [favorites, setFavorites] = useState<Favorite[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [removingId, setRemovingId] = useState<number | null>(null);
 
     const searchText = searchParams.get("search") ?? "";
@@ -261,14 +265,31 @@ export default function FavoritesList() {
         searchText.trim(),
     ].filter(Boolean).length;
 
+    const requestFavorites = useCallback(async () => {
+        const data = await fetchFavorites();
+        setFavorites(data);
+        setError(null);
+    }, []);
+
+    const loadFavorites = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            await requestFavorites();
+        } catch (err) {
+            setError(getApiErrorMessage(err, "No se pudieron cargar tus favoritos"));
+        } finally {
+            setLoading(false);
+        }
+    }, [requestFavorites]);
+
     const handleRefresh = useCallback(async () => {
         try {
-            const data = await fetchFavorites();
-            setFavorites(data);
-        } catch {
-            setFavorites([]);
+            await requestFavorites();
+        } catch (err) {
+            setError(getApiErrorMessage(err, "No se pudieron cargar tus favoritos"));
         }
-    }, []);
+    }, [requestFavorites]);
 
     const { pull, refreshing } = usePullToRefresh(handleRefresh);
     const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -368,11 +389,8 @@ export default function FavoritesList() {
     }, [setSearchMode, setSearchContent]);
 
     useEffect(() => {
-        fetchFavorites()
-            .then(setFavorites)
-            .catch(() => setFavorites([]))
-            .finally(() => setLoading(false));
-    }, []);
+        loadFavorites();
+    }, [loadFavorites]);
 
     const [activityMap, setActivityMap] = useState<Record<number, { userId: string; name: string; lastname: string; alias: string | null; avatarUrl: string | null }[]>>({});
 
@@ -442,8 +460,8 @@ export default function FavoritesList() {
                     ),
                 );
                 toast.success(`Marcado como ${newStatus}`);
-            } catch {
-                toast.error("Error al cambiar estado");
+            } catch (err) {
+                toast.error(getApiErrorMessage(err, "Error al cambiar estado"));
             }
         },
         [],
@@ -454,8 +472,8 @@ export default function FavoritesList() {
             await deleteFavorite(seriesId);
             setFavorites((prev) => prev.filter((f) => f.seriesId !== seriesId));
             toast.success("Favorito eliminado");
-        } catch {
-            toast.error("Error al eliminar favorito");
+        } catch (err) {
+            toast.error(getApiErrorMessage(err, "Error al eliminar favorito"));
         }
     }, []);
 
@@ -687,7 +705,7 @@ export default function FavoritesList() {
                 </FilterDrawer>
 
                 <main className="w-full px-4 py-8">
-                    {!loading && filtered.length > 0 && (
+                    {!loading && !error && filtered.length > 0 && (
                         <div className="mb-8">
                             <MangaPagination
                                 page={page}
@@ -708,7 +726,25 @@ export default function FavoritesList() {
                         </div>
                     )}
 
-                    {!loading && filtered.length === 0 && (
+                    {!loading && error && favorites.length === 0 && (
+                        <div
+                            role="alert"
+                            className="flex flex-col items-center justify-center py-24 gap-4 text-center max-w-md mx-auto"
+                        >
+                            <TriangleAlert className="h-12 w-12 text-destructive/40" aria-hidden="true" />
+                            <div className="flex flex-col gap-1">
+                                <p className="text-foreground text-sm font-medium">
+                                    No se pudieron cargar tus favoritos
+                                </p>
+                                <p className="text-muted-foreground text-sm">{error}</p>
+                            </div>
+                            <Button variant="outline" size="sm" onClick={loadFavorites}>
+                                Reintentar
+                            </Button>
+                        </div>
+                    )}
+
+                    {!loading && !error && filtered.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
                             <Heart className="h-12 w-12 text-muted-foreground/30" />
                             <p className="text-muted-foreground text-sm">
@@ -732,6 +768,24 @@ export default function FavoritesList() {
                                 </button>
                             )}
                         </div>
+                    )}
+
+                    {!loading && error && favorites.length > 0 && (
+                        <Alert variant="destructive" className="mb-6">
+                            <TriangleAlert aria-hidden="true" />
+                            <AlertTitle>No se pudo actualizar la lista</AlertTitle>
+                            <AlertDescription>
+                                <p>{error}</p>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-2"
+                                    onClick={loadFavorites}
+                                >
+                                    Reintentar
+                                </Button>
+                            </AlertDescription>
+                        </Alert>
                     )}
 
                     {!loading && filtered.length > 0 && (

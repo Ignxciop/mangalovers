@@ -12,6 +12,14 @@ vi.mock("@/api/manga", () => ({
 }));
 
 const mockInvalidate = vi.fn();
+const mockToastError = vi.fn();
+
+vi.mock("sonner", () => ({
+    toast: {
+        error: (...args: unknown[]) => mockToastError(...args),
+        success: vi.fn(),
+    },
+}));
 
 vi.mock("@/store/queryCache", () => ({
     useQueryCache: vi.fn((selector?: (s: Record<string, unknown>) => unknown) => {
@@ -58,13 +66,30 @@ describe("useFavorite", () => {
         expect(result.current.status).toBeNull();
     });
 
-    it("status es null si fetch falla", async () => {
+    it("marca el estado como desconocido si la carga inicial falla", async () => {
         mockFetchFavorite.mockRejectedValueOnce(new Error("fail"));
 
         const { result } = renderHook(() => useFavorite(SERIES_ID));
 
         await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.unknown).toBe(true);
         expect(result.current.status).toBeNull();
+    });
+
+    it("reload limpia el estado desconocido cuando la carga vuelve a funcionar", async () => {
+        mockFetchFavorite.mockRejectedValueOnce(new Error("fail"));
+        mockFetchFavorite.mockResolvedValueOnce({ status: "Siguiendo" });
+
+        const { result } = renderHook(() => useFavorite(SERIES_ID));
+
+        await waitFor(() => expect(result.current.unknown).toBe(true));
+
+        await act(async () => {
+            await result.current.reload();
+        });
+
+        expect(result.current.unknown).toBe(false);
+        expect(result.current.status).toBe("Siguiendo");
     });
 
     it("no fetch si no está autenticado", () => {
@@ -90,6 +115,27 @@ describe("useFavorite", () => {
             expect(mockUpsertFavorite).toHaveBeenCalledWith(SERIES_ID, "completed");
             expect(result.current.status).toBe("completed");
             expect(mockInvalidate).toHaveBeenCalledWith("manga-list");
+        });
+
+        it("muestra el mensaje del backend cuando el guardado es un 429", async () => {
+            mockFetchFavorite.mockResolvedValueOnce({ status: "Siguiendo" });
+            mockUpsertFavorite.mockRejectedValueOnce(Object.assign(new Error("429"), {
+                isAxiosError: true,
+                rateLimit: {
+                    message: "Demasiados cambios en favoritos",
+                    retryAfterSeconds: 3600,
+                },
+            }));
+
+            const { result } = renderHook(() => useFavorite(SERIES_ID));
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            await act(async () => {
+                await result.current.save("Terminado");
+            });
+
+            expect(mockToastError).toHaveBeenCalledWith("Demasiados cambios en favoritos");
+            expect(result.current.status).toBe("Siguiendo");
         });
 
         it("no hace nada si no está autenticado", async () => {

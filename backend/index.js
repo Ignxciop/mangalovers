@@ -4,8 +4,15 @@ import http from "node:http";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
 import { errorHandler } from "./src/middlewares/errorHandler.js";
+import {
+    generalLimiter,
+    authLimiter,
+    friendLimiter,
+    commentLimiter,
+    commentLikeLimiter,
+    chatLimiter,
+} from "./src/middlewares/rateLimiter.js";
 import { attachLogger } from "./src/middlewares/attachLogger.js";
 import pinoHttp from "pino-http";
 import logger from "./src/config/logger.js";
@@ -42,7 +49,7 @@ const app = express();
 const server = http.createServer(app);
 const PORT = config.PORT;
 
-app.set("trust proxy", 1);
+app.set("trust proxy", config.TRUST_PROXY_HOPS);
 
 const isTest = process.env.VITEST === "true";
 
@@ -81,88 +88,8 @@ app.use(pinoHttp({
 }));
 app.use(attachLogger);
 
-function rateLimitHandler(message) {
-  return async (req, res) => {
-    if (req.user?.userId) {
-      try {
-        await ActivityLogService.logEvent(
-          req.user.userId, "RATE_LIMIT",
-          { route: req.originalUrl, method: req.method },
-          req.ip, req.headers["user-agent"],
-        );
-      } catch { /* ignore */ }
-    }
-    res.status(429).json({ success: false, message });
-  };
-}
-
-const isDev = config.ENVIRONMENT === "development";
-
-function createLimiter(opts) {
-    return rateLimit({
-        ...opts,
-        max: isDev ? 100_000 : opts.max,
-        windowMs: isDev ? 60 * 1000 : opts.windowMs,
-        standardHeaders: true,
-        legacyHeaders: false,
-        handler: opts.handler,
-    });
-}
-
-const generalLimiter = createLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 1500,
-    handler: rateLimitHandler("Demasiadas solicitudes, intenta de nuevo más tarde"),
-});
-
-const authLimiter = createLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 500,
-    handler: rateLimitHandler("Demasiadas solicitudes, intenta de nuevo más tarde"),
-});
-
-const heavyLimiter = createLimiter({
-    windowMs: 60 * 1000,
-    max: 120,
-    handler: rateLimitHandler("Demasiadas solicitudes, intenta de nuevo más tarde"),
-});
-
-const favoriteLimiter = createLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 200,
-    handler: rateLimitHandler("Demasiados cambios en favoritos"),
-});
-
-const friendLimiter = createLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 100,
-    handler: rateLimitHandler("Demasiadas solicitudes de amistad"),
-});
-
-const commentLimiter = createLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 60,
-    handler: rateLimitHandler("Demasiados comentarios, intenta de nuevo más tarde"),
-});
-
-const chatLimiter = createLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 60,
-    handler: rateLimitHandler("Demasiadas solicitudes, intenta de nuevo más tarde"),
-});
-
-const commentLikeLimiter = createLimiter({
-    windowMs: 60 * 60 * 1000,
-    max: 60,
-    handler: rateLimitHandler("Demasiados likes, intenta de nuevo más tarde"),
-});
-
 app.use("/api", generalLimiter);
 app.use("/api/auth", authLimiter);
-app.use("/api/reads/full-stats", heavyLimiter);
-app.use("/api/reads/stats", heavyLimiter);
-app.use("/api/manga/recommended", heavyLimiter);
-app.use("/api/favorites", favoriteLimiter);
 app.use("/api/friends/request", friendLimiter);
 app.use("/api/friends/block", friendLimiter);
 app.use("/api/friends/search", friendLimiter);
