@@ -10,6 +10,7 @@ import { processChapterPages as processOlympusPages, fetchOlympusChapterPages } 
 import { processChapterPages as processManhwawebPages } from "../manga/scrapers/manhwaweb/pages_scraper.js";
 import { processChapterPages as processLeermangaespPages } from "../manga/scrapers/leermangaesp/pages_scraper.js";
 import logger from "../config/logger.js";
+import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
 const ALL_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
 const BASE_URL = "https://mangalect.org";
@@ -118,7 +119,7 @@ export class ScraperAdminService {
               where: { id: seriesId },
               data: {
                 name: d.name,
-                cover: d.cover ?? undefined,
+                cover: normalizeCoverUrl(d.cover) ?? undefined,
                 status: d.status?.name ?? undefined,
                 summary: d.summary ?? undefined,
                 chapterCount: d.chapter_count ?? undefined,
@@ -244,7 +245,7 @@ export class ScraperAdminService {
               data: {
                 summary: summary ?? undefined,
                 status: status ?? undefined,
-                cover: cover ?? undefined,
+                cover: normalizeCoverUrl(cover) ?? undefined,
                 metadataFetchedAt: new Date(),
               },
             });

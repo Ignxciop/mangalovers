@@ -367,7 +367,7 @@ function TopSeriesSection({ series }: { series: FullStats["topSeries"] }) {
                             <span className="text-[10px] font-bold text-muted-foreground w-4 shrink-0">
                                 {i + 1}
                             </span>
-                            <div className="size-10 shrink-0 rounded-lg overflow-hidden border border-border">
+                            <div className="relative size-10 shrink-0 rounded-lg overflow-hidden border border-border">
                                 <CoverImage
                                     src={s.cover}
                                     alt={s.name}

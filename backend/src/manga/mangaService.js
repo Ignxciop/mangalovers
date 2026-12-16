@@ -9,17 +9,12 @@ import {
 import axios from "axios";
 import { proxyUrl } from "../proxy/imageProxy.js";
 import { getWeekSeed } from "../utils/time.js";
+import { normalizeCoverUrl } from "./coverUrl.js";
 
 const HEAD_TIMEOUT_MS = 3000;
 
 function isValidImageUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return normalizeCoverUrl(url) !== null;
 }
 
 export async function getAllManga(query, userId = null) {
@@ -189,7 +184,7 @@ export async function getAllManga(query, userId = null) {
   return {
     data: seriesList.map((s) => ({
       id: s.id, name: s.name, slug: s.slug,
-      cover: isValidImageUrl(s.cover) ? s.cover : null,
+      cover: normalizeCoverUrl(s.cover),
       fallbackCover: fallbackCoverMap.get(s.id) ?? null,
       status: s.status, chapterCount: s.chapterCount,
       lastChapterNumber: lastChapterMap.get(s.id) ?? null,
@@ -313,7 +308,7 @@ export async function getLatestManga(userId, limit = 16) {
 
   return series.map((s) => ({
     ...s,
-    cover: isValidImageUrl(s.cover) ? s.cover : null,
+    cover: normalizeCoverUrl(s.cover),
     fallbackCover: fallbackCoverMap.get(s.id) ?? null,
     lastAvailableChapterName: lastChapterMap.get(s.id) ?? null,
     lastReadChapterName: lastReadMap.get(s.id) ?? null,
@@ -377,7 +372,7 @@ export async function getSeriesDetailBySlug(slug) {
       providerEntries.push({
         provider: ps.provider.name,
         externalSlug: ps.slug,
-        externalUrl: isValidImageUrl(ps.url) ? ps.url : null,
+        externalUrl: normalizeCoverUrl(ps.url),
       });
     }
   }
@@ -390,7 +385,7 @@ export async function getSeriesDetailBySlug(slug) {
           providerEntries.push({
             provider: ps.provider,
             externalSlug: ps.externalSlug,
-            externalUrl: isValidImageUrl(ps.externalUrl) ? ps.externalUrl : null,
+            externalUrl: normalizeCoverUrl(ps.externalUrl),
           });
         }
       }
@@ -400,8 +395,9 @@ export async function getSeriesDetailBySlug(slug) {
   let fallbackCover = null;
   if (cluster) {
     for (const fb of cluster.fallbacks) {
-      if (isValidImageUrl(fb.cover)) {
-        fallbackCover = fb.cover;
+      const normalized = normalizeCoverUrl(fb.cover);
+      if (normalized) {
+        fallbackCover = normalized;
         break;
       }
     }
@@ -409,7 +405,7 @@ export async function getSeriesDetailBySlug(slug) {
 
   return {
     id: primarySeries.id, name: primarySeries.name, slug: primarySeries.slug,
-    cover: isValidImageUrl(primarySeries.cover) ? primarySeries.cover : null,
+    cover: normalizeCoverUrl(primarySeries.cover),
     fallbackCover,
     status: primarySeries.status, type: primarySeries.type,
     summary: primarySeries.summary, chapterCount: primarySeries.chapterCount,

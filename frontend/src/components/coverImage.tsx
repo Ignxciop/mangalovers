@@ -1,198 +1,192 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { BookOpen, RefreshCw } from "lucide-react";
 
-const MAX_RETRIES = 1;
-const RETRY_DELAY = 1500;
-const TIMEOUT_MS = 5000;
-const MIN_IMAGE_SIZE = 100;
+const MAX_RETRIES = 3;
+const RETRY_DELAYS = [1000, 2000, 4000];
+const LOAD_TIMEOUT_MS = 8000;
 
 interface CoverImageProps {
     src: string | null | undefined;
     alt: string;
     priority?: boolean;
     fallbackSrc?: string | null;
+    fallbackSrcs?: Array<string | null | undefined>;
 }
 
-export function CoverImage({ src, alt, priority = false, fallbackSrc }: CoverImageProps) {
-    const divRef = useRef<HTMLDivElement>(null);
-    const imgRef = useRef<HTMLImageElement>(null);
-    const retryCountRef = useRef(0);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const loadedRef = useRef(false);
-    const [status, setStatus] = useState<"loading" | "loaded" | "error">(
-        src ? "loading" : "error",
-    );
-    const [useFallback, setUseFallback] = useState(false);
-    const prevSrc = useRef(src);
+function buildRetryUrl(url: string, attempt: number): string {
+    const separator = url.includes("?") ? "&" : "?";
+    return `${url}${separator}r=${attempt}`;
+}
 
-    if (src !== prevSrc.current) {
-        prevSrc.current = src;
-        if (useFallback) setUseFallback(false);
+function normalizeSources(
+    src: string | null | undefined,
+    fallbackSrc: string | null | undefined,
+    fallbackSrcs: Array<string | null | undefined> | undefined,
+): string[] {
+    const list = [src, ...(fallbackSrcs ?? []), fallbackSrc];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const item of list) {
+        if (typeof item !== "string") continue;
+        const trimmed = item.trim();
+        if (!trimmed || seen.has(trimmed)) continue;
+        seen.add(trimmed);
+        result.push(trimmed);
     }
+    return result;
+}
 
-    const currentUrl = useFallback && fallbackSrc ? fallbackSrc : src ?? "";
+type LoadState = {
+    key: string;
+    sourceIndex: number;
+    attempt: number;
+    status: "loading" | "loaded" | "error";
+};
 
-    const startLoad = useCallback((url: string) => {
-        if (loadedRef.current) return;
-        setStatus("loading");
-        const img = new Image();
-        img.onload = () => {
-            if (loadedRef.current) return;
-            if (img.naturalWidth < MIN_IMAGE_SIZE || img.naturalHeight < MIN_IMAGE_SIZE) {
-                if (retryCountRef.current < MAX_RETRIES) {
-                    retryCountRef.current++;
-                    const delay = RETRY_DELAY * Math.pow(2, retryCountRef.current - 1);
-                    timerRef.current = setTimeout(() => loadRef.current?.(url), delay);
-                } else if (fallbackSrc && url !== fallbackSrc) {
-                    retryCountRef.current = 0;
-                    setUseFallback(true);
-                } else {
-                    setStatus("error");
-                }
-                return;
-            }
-            setStatus("loaded");
-            loadedRef.current = true;
-            if (imgRef.current) imgRef.current.src = url;
-        };
-        img.onerror = () => {
-            if (loadedRef.current) return;
-            if (retryCountRef.current < MAX_RETRIES) {
-                retryCountRef.current++;
-                const delay = RETRY_DELAY * Math.pow(2, retryCountRef.current - 1);
-                timerRef.current = setTimeout(() => loadRef.current?.(url), delay);
-            } else if (fallbackSrc && url !== fallbackSrc) {
-                retryCountRef.current = 0;
-                setUseFallback(true);
-            } else {
-                setStatus("error");
-            }
-        };
-        img.src = url;
-    }, [fallbackSrc]);
+function initialState(key: string, hasSources: boolean): LoadState {
+    return { key, sourceIndex: 0, attempt: 0, status: hasSources ? "loading" : "error" };
+}
 
-    const loadRef = useRef<((url: string) => void) | null>(null);
-    loadRef.current = startLoad;
+export function CoverImage({
+    src,
+    alt,
+    priority = false,
+    fallbackSrc,
+    fallbackSrcs,
+}: CoverImageProps) {
+    const sources = normalizeSources(src, fallbackSrc, fallbackSrcs);
+    const sourcesKey = sources.join("|");
+    const [state, setState] = useState<LoadState>(() => initialState(sourcesKey, sources.length > 0));
+    const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const current = state.key === sourcesKey ? state : initialState(sourcesKey, sources.length > 0);
+    const currentSource = sources[current.sourceIndex] ?? null;
 
     useEffect(() => {
-        if (!src) {
-            setStatus("error");
-            return;
-        }
-
-        retryCountRef.current = 0;
-        loadedRef.current = false;
-
-        let observer: IntersectionObserver | null = null;
-
-        const load = () => startLoad(currentUrl);
-
-        if (priority) {
-            queueMicrotask(load);
-        } else {
-            const el = divRef.current;
-            if (!el) return;
-
-            observer = new IntersectionObserver(
-                ([entry]) => {
-                    if (entry.isIntersecting) {
-                        load();
-                        observer?.disconnect();
-                    }
-                },
-                { rootMargin: "200px" },
-            );
-
-            observer.observe(el);
-        }
-
-        const timeoutId = setTimeout(() => {
-            if (loadedRef.current) return;
-            if (fallbackSrc && !useFallback) {
-                retryCountRef.current = 0;
-                setUseFallback(true);
-            } else {
-                setStatus("error");
-            }
-        }, TIMEOUT_MS);
-
         return () => {
-            clearTimeout(timeoutId);
-            observer?.disconnect();
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [src, useFallback, fallbackSrc, priority]);
+    }, []);
 
-    function handleRetry(e: React.MouseEvent<HTMLButtonElement>) {
+    const clearTimers = useCallback(() => {
+        if (retryTimerRef.current) {
+            clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+        }
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+    }, []);
+
+    const advanceOnError = useCallback(() => {
+        if (retryTimerRef.current) {
+            clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+        }
+        setState((prev) => {
+            const base = prev.key === sourcesKey ? prev : initialState(sourcesKey, sources.length > 0);
+            if (base.status !== "loading") return base;
+            if (base.attempt < MAX_RETRIES) {
+                const delay = RETRY_DELAYS[Math.min(base.attempt, RETRY_DELAYS.length - 1)];
+                retryTimerRef.current = setTimeout(() => {
+                    setState((p) => {
+                        const b = p.key === sourcesKey ? p : initialState(sourcesKey, sources.length > 0);
+                        return { ...b, attempt: b.attempt + 1, status: "loading" };
+                    });
+                }, delay);
+                return base;
+            }
+            if (base.sourceIndex < sources.length - 1) {
+                return { ...base, sourceIndex: base.sourceIndex + 1, attempt: 0, status: "loading" };
+            }
+            return { ...base, status: "error" };
+        });
+    }, [sources.length, sourcesKey]);
+
+    useEffect(() => {
+        if (!currentSource || current.status !== "loading") return;
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        timeoutRef.current = setTimeout(() => {
+            timeoutRef.current = null;
+            advanceOnError();
+        }, LOAD_TIMEOUT_MS);
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+            }
+        };
+    }, [currentSource, current.status, current.attempt, current.sourceIndex, advanceOnError]);
+
+    const handleRetry = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!src && !fallbackSrc) return;
-        retryCountRef.current = 0;
-        loadedRef.current = false;
-        setUseFallback(false);
-        const url = src ?? fallbackSrc ?? "";
-        queueMicrotask(() => startLoad(url));
-    }
+        clearTimers();
+        if (sources.length === 0) return;
+        setState(initialState(sourcesKey, true));
+    }, [clearTimers, sources.length, sourcesKey]);
+
+    const resolvedSrc = currentSource
+        ? current.attempt > 0
+            ? buildRetryUrl(currentSource, current.attempt)
+            : currentSource
+        : null;
 
     return (
-        <div ref={divRef} className="relative w-full h-full pointer-events-none">
-            {status === "loading" && (
-                <div className="absolute inset-0 bg-muted animate-pulse" />
-            )}
+        <>
+            <div className="absolute inset-0 pointer-events-none">
+                {current.status !== "loaded" && current.status !== "error" && (
+                    <div className="absolute inset-0 bg-muted animate-pulse" aria-hidden="true" />
+                )}
 
-            {status === "error" && (
-                <div className="absolute inset-0 bg-muted flex flex-col items-center justify-center gap-1.5">
-                    <BookOpen className="h-8 w-8 text-muted-foreground/40" />
-                    {currentUrl && (
-                        <button
-                            type="button"
-                            onClick={handleRetry}
-                            className="pointer-events-auto flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded-md bg-brand/20 text-brand hover:bg-brand/30 transition-colors active:scale-95"
-                        >
-                            <RefreshCw className="h-2.5 w-2.5" />
-                            Reintentar
-                        </button>
-                    )}
-                </div>
-            )}
+                {current.status === "error" && (
+                    <div className="absolute inset-0 bg-muted flex items-center justify-center">
+                        <BookOpen className="h-8 w-8 text-muted-foreground/35" aria-hidden="true" />
+                    </div>
+                )}
 
-            {currentUrl ? (
-                <img
-                    ref={imgRef}
-                    src={currentUrl}
-                    alt={alt}
-                    loading={priority ? "eager" : "lazy"}
-                    {...(priority ? { fetchPriority: "high" } : {})}
-                    className={`w-full h-full object-cover ${
-                        status === "loaded" ? "opacity-100" : "opacity-0"
-                    } transition-opacity duration-300`}
-                    onLoad={(e) => {
-                        const img = e.currentTarget;
-                        if (img.naturalWidth < MIN_IMAGE_SIZE || img.naturalHeight < MIN_IMAGE_SIZE) {
-                            return;
-                        }
-                        if (loadedRef.current) return;
-                    setStatus("loaded");
-                    loadedRef.current = true;
-                }}
-                onError={() => {
-                    if (loadedRef.current) return;
-                    if (retryCountRef.current < MAX_RETRIES) {
-                        retryCountRef.current++;
-                        const delay = RETRY_DELAY * Math.pow(2, retryCountRef.current - 1);
-                        timerRef.current = setTimeout(() => {
-                            loadRef.current?.(currentUrl);
-                        }, delay);
-                    } else if (fallbackSrc && currentUrl !== fallbackSrc) {
-                        retryCountRef.current = 0;
-                        setUseFallback(true);
-                        setStatus("loading");
-                    } else {
-                        setStatus("error");
-                    }
-                }}
-            />
-            ) : null}
-        </div>
+                {resolvedSrc && current.status !== "error" ? (
+                    <img
+                        key={resolvedSrc}
+                        src={resolvedSrc}
+                        alt={alt}
+                        loading={priority ? "eager" : "lazy"}
+                        decoding="async"
+                        {...(priority ? { fetchPriority: "high" } : {})}
+                        className="absolute inset-0 w-full h-full object-cover"
+                        onLoad={() => {
+                            clearTimers();
+                            setState((prev) => {
+                                const base = prev.key === sourcesKey ? prev : initialState(sourcesKey, sources.length > 0);
+                                if (base.status === "error") return base;
+                                return { ...base, status: "loaded" };
+                            });
+                        }}
+                        onError={() => {
+                            clearTimers();
+                            advanceOnError();
+                        }}
+                    />
+                ) : null}
+            </div>
+
+            {current.status === "error" && sources.length > 0 && (
+                <button
+                    type="button"
+                    onClick={handleRetry}
+                    className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md bg-background/90 text-foreground border border-border shadow-sm hover:bg-accent transition-colors"
+                    aria-label={`Reintentar carga de portada de ${alt}`}
+                >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Reintentar
+                </button>
+            )}
+        </>
     );
 }

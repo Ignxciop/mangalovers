@@ -21,6 +21,7 @@ import {
     BookOpen, ChevronLeft, Link2, X, Plus, Trash2, Eye, EyeOff,
     Loader2, RefreshCw,
 } from "lucide-react";
+import { CoverImage } from "@/components/coverImage";
 import { cn } from "@/lib/utils";
 import {
     Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
@@ -510,14 +511,8 @@ export default function AdminSeriesDetailPage() {
                     {/* Columna lateral */}
                     <div className="space-y-6">
                         {/* Cover */}
-                        <div className="border border-border rounded-xl overflow-hidden">
-                            {series.cover ? (
-                                <img src={series.cover} alt={series.name} className="w-full aspect-[3/4] object-cover" />
-                            ) : (
-                                <div className="w-full aspect-[3/4] bg-muted/30 flex items-center justify-center">
-                                    <BookOpen className="size-12 text-muted-foreground/20" />
-                                </div>
-                            )}
+                        <div className="relative border border-border rounded-xl overflow-hidden aspect-[3/4]">
+                            <CoverImage src={series.cover} alt={series.name}  />
                         </div>
 
                         {/* Visibilidad */}

@@ -1,6 +1,7 @@
 import { prisma } from "../config/prisma.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
 import { batchResolveFallbackCovers, resolveSeriesCluster } from "../manga/seriesCluster.js";
+import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
 const FAVORITE_INCLUDE = {
   series: {
@@ -21,7 +22,7 @@ async function normalizeFavoriteCluster(favorites) {
   for (let i = 0; i < ids.length; i++) {
     const p = clusters[i]?.primary;
     seriesToPrimary.set(ids[i], p?.id ?? ids[i]);
-    if (p) primaryInfo.set(ids[i], { id: p.id, slug: p.slug, name: p.name, cover: p.cover });
+    if (p) primaryInfo.set(ids[i], { id: p.id, slug: p.slug, name: p.name, cover: normalizeCoverUrl(p.cover) });
   }
 
   const seen = new Set();
@@ -31,13 +32,15 @@ async function normalizeFavoriteCluster(favorites) {
     if (seen.has(primaryId)) continue;
     seen.add(primaryId);
     if (fav.seriesId === primaryId) {
-      result.push(fav);
+      result.push(fav.series ? { ...fav, series: { ...fav.series, cover: normalizeCoverUrl(fav.series.cover) } } : fav);
     } else {
       const info = primaryInfo.get(fav.seriesId);
       result.push({
         ...fav,
         seriesId: primaryId,
-        series: info ? { ...fav.series, id: info.id, slug: info.slug, name: info.name, cover: info.cover } : fav.series,
+        series: info
+          ? { ...(fav.series ?? {}), id: info.id, slug: info.slug, name: info.name, cover: info.cover }
+          : (fav.series ? { ...fav.series, cover: normalizeCoverUrl(fav.series.cover) } : fav.series),
       });
     }
   }

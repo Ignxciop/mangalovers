@@ -1,63 +1,151 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { CoverImage } from "@/components/coverImage";
 
-let imageInstances = 0;
-
-class FailingImage {
-    onload: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    naturalWidth = 0;
-    naturalHeight = 0;
-    constructor() {
-        imageInstances++;
-    }
-    set src(_value: string) {
-        queueMicrotask(() => this.onerror?.());
-    }
-}
-
-function renderCover(props: Partial<Parameters<typeof CoverImage>[0]> = {}) {
-    const onNavigate = vi.fn();
-    render(
-        <div onClick={onNavigate} role="link">
-            <CoverImage src="http://invalid/cover.jpg" alt="portada" priority {...props} />
-        </div>,
-    );
-    return { onNavigate };
-}
-
-async function reachErrorState() {
-    await vi.advanceTimersByTimeAsync(5000);
-}
+const originalIntersectionObserver = (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
 
 beforeEach(() => {
-    imageInstances = 0;
     vi.useFakeTimers();
-    vi.stubGlobal("Image", FailingImage);
+    (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+    } as unknown as typeof IntersectionObserver;
 });
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = originalIntersectionObserver as unknown as typeof IntersectionObserver;
     vi.useRealTimers();
 });
 
-it("clic en Reintentar no navega al contenedor y reintenta la carga", async () => {
-    const { onNavigate } = renderCover();
+function getImg(container: HTMLElement) {
+    const img = container.querySelector("img");
+    if (!img) throw new Error("img not found");
+    return img;
+}
 
-    await reachErrorState();
-    const retryButton = screen.getByRole("button", { name: /Reintentar/i });
-    const callsBefore = imageInstances;
+it("reintenta con cache-busting y espera creciente antes de agotarse", async () => {
+    const { container } = render(
+        <div className="relative aspect-[2/3]">
+            <CoverImage src="https://img.example/cover.jpg" alt="portada" priority />
+        </div>,
+    );
 
-    fireEvent.click(retryButton);
+    const img0 = getImg(container);
+    expect(img0.getAttribute("src")).toBe("https://img.example/cover.jpg");
 
-    expect(onNavigate).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(imageInstances).toBeGreaterThan(callsBefore);
+    act(() => {
+        fireEvent.error(img0);
+    });
+    await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(getImg(container).getAttribute("src")).toContain("r=1");
+
+    act(() => {
+        fireEvent.error(getImg(container));
+    });
+    await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(getImg(container).getAttribute("src")).toContain("r=2");
+
+    act(() => {
+        fireEvent.error(getImg(container));
+    });
+    await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(getImg(container).getAttribute("src")).toContain("r=3");
+
+    act(() => {
+        fireEvent.error(getImg(container));
+    });
+
+    expect(screen.getByRole("button", { name: /Reintentar carga de portada de portada/i })).toBeInTheDocument();
 });
 
-it("el resto del contenedor sigue propagando clics (no se rompió la navegación)", () => {
-    const { onNavigate } = renderCover();
-    fireEvent.click(screen.getByAltText("portada"));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+it("el boton Reintentar no dispara la navegacion del enlace contenedor", async () => {
+    const onNavigate = vi.fn((e: React.MouseEvent) => e.preventDefault());
+
+    render(
+        <a href="/manga/one-piece" onClick={onNavigate}>
+            <div className="relative aspect-[2/3]">
+                <CoverImage src="https://img.example/cover.jpg" alt="One Piece" priority />
+            </div>
+        </a>,
+    );
+
+    for (let i = 0; i < 4; i++) {
+        const img = screen.getByAltText("One Piece");
+        act(() => {
+            fireEvent.error(img);
+        });
+        if (i < 3) {
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000 * Math.pow(2, i));
+            });
+        }
+    }
+
+    const button = screen.getByRole("button", { name: /Reintentar carga de portada de One Piece/i });
+    fireEvent.click(button);
+
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Reintentar carga de portada de One Piece/i })).not.toBeInTheDocument();
+    expect(screen.getByAltText("One Piece").getAttribute("src")).toBe("https://img.example/cover.jpg");
+});
+
+it("no renderiza controles interactivos dentro del enlace en la estructura de card", async () => {
+    const { container } = render(
+        <div className="relative aspect-[2/3]">
+            <CoverImage src="https://img.example/cover.jpg" alt="One Piece" priority />
+            <a href="/manga/one-piece" className="absolute inset-0" aria-label="One Piece" />
+        </div>,
+    );
+
+    for (let i = 0; i < 4; i++) {
+        const img = screen.getByAltText("One Piece");
+        act(() => {
+            fireEvent.error(img);
+        });
+        if (i < 3) {
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000 * Math.pow(2, i));
+            });
+        }
+    }
+
+    const link = container.querySelector("a");
+    expect(link?.querySelector("button")).toBeNull();
+    expect(screen.getByRole("button", { name: /Reintentar carga de portada de One Piece/i })).toBeInTheDocument();
+});
+
+it("usa la fuente alternativa cuando la principal falla", async () => {
+    render(
+        <div className="relative aspect-[2/3]">
+            <CoverImage
+                src="https://img.example/primary.jpg"
+                fallbackSrcs={["https://img.example/fallback.jpg"]}
+                alt="Serie"
+                priority
+            />
+        </div>,
+    );
+
+    for (let i = 0; i < 4; i++) {
+        const img = screen.getByAltText("Serie");
+        act(() => {
+            fireEvent.error(img);
+        });
+        if (i < 3) {
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000 * Math.pow(2, i));
+            });
+        }
+    }
+
+    expect(screen.getByAltText("Serie").getAttribute("src")).toBe("https://img.example/fallback.jpg");
+    expect(screen.queryByRole("button", { name: /Reintentar carga de portada/i })).not.toBeInTheDocument();
 });

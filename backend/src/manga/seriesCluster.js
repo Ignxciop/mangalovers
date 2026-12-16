@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { normalizeCoverUrl } from "./coverUrl.js";
 
 /**
  * Dado un seriesId, resuelve el cluster de series relacionadas vía SeriesRelation
@@ -247,22 +248,23 @@ export async function batchResolveFallbackCovers(seriesIds) {
   const result = new Map();
   for (const id of seriesIds) {
     for (const rel of relations) {
-      if (rel.primarySeriesId === id && isValidHttpUrl(rel.fallbackSeries.cover)) {
-        result.set(id, rel.fallbackSeries.cover);
-        break;
+      if (rel.primarySeriesId === id) {
+        const normalized = normalizeCoverUrl(rel.fallbackSeries.cover);
+        if (normalized) {
+          result.set(id, normalized);
+          break;
+        }
       }
-      if (rel.fallbackSeriesId === id && isValidHttpUrl(rel.primarySeries.cover)) {
-        result.set(id, rel.primarySeries.cover);
-        break;
+      if (rel.fallbackSeriesId === id) {
+        const normalized = normalizeCoverUrl(rel.primarySeries.cover);
+        if (normalized) {
+          result.set(id, normalized);
+          break;
+        }
       }
     }
   }
   return result;
-}
-
-function isValidHttpUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  return url.startsWith("http://") || url.startsWith("https://");
 }
 
 /**

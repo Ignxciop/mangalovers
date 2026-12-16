@@ -129,12 +129,9 @@ export function SearchBar() {
                     ) : (
                         <ul id={listboxId} role="listbox" className="max-h-72 overflow-y-auto overscroll-behavior-contain">
                             {results.map((m) => (
-                                <li key={m.id} role="option" aria-selected={false}>
-                                    <button
-                                        onClick={() => select(m.slug)}
-                                        className="flex items-center gap-3 w-full px-3 py-2.5 text-left hover:bg-muted transition-colors"
-                                    >
-                                        <div className="size-8 rounded overflow-hidden bg-muted shrink-0">
+                                <li key={m.id} role="option" aria-selected={false} className="relative">
+                                    <div className="flex items-center gap-3 w-full px-3 py-2.5 text-left hover:bg-muted transition-colors">
+                                        <div className="relative size-8 rounded overflow-hidden bg-muted shrink-0">
                                             <CoverImage
                                                 src={m.cover}
                                                 alt=""
@@ -149,7 +146,12 @@ export function SearchBar() {
                                                 {m.type ?? "Serie"}
                                             </p>
                                         </div>
-                                    </button>
+                                    </div>
+                                    <button
+                                        onClick={() => select(m.slug)}
+                                        className="absolute inset-0 z-10"
+                                        aria-label={m.name}
+                                    />
                                 </li>
                             ))}
                         </ul>

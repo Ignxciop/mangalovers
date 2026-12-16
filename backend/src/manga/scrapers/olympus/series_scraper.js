@@ -3,6 +3,7 @@ import pLimit from "p-limit";
 import { prisma } from "../../../config/prisma.js";
 import logger from "../../../config/logger.js";
 import { syncGenres } from "../syncGenres.js";
+import { normalizeCoverUrl } from "../../coverUrl.js";
 import { getAbortSignal } from "../scraperAbort.js";
 
 const limit = pLimit(1);
@@ -80,7 +81,7 @@ export async function processSeries(seriesData, providerId) {
                 where: { id: seriesId },
                 data: {
                     name: seriesData.name,
-                    cover: metadata?.cover ?? seriesData.cover ?? undefined,
+                    cover: normalizeCoverUrl(metadata?.cover ?? seriesData.cover) ?? undefined,
                     chapterCount: seriesData.chapter_count,
                     status:
                         metadata?.status ??
@@ -127,7 +128,7 @@ export async function processSeries(seriesData, providerId) {
             create: {
                 name: seriesData.name,
                 slug,
-                cover: metadata?.cover ?? seriesData.cover ?? null,
+                cover: normalizeCoverUrl(metadata?.cover ?? seriesData.cover) ?? null,
                 status: metadata?.status ?? seriesData.status?.name ?? null,
                 summary: metadata?.summary ?? null,
                 chapterCount: seriesData.chapter_count,
