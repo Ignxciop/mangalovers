@@ -31,6 +31,27 @@ describe("normalizeCoverUrl", () => {
     expect(normalizeCoverUrl(url)).toBe(url);
   });
 
+  it("acepta covers legacy reales detectados en BD de producción", () => {
+    expect(
+      normalizeCoverUrl("https://images.leermangaesp.net/portadas/kaoru-hana-wa-rin-to-saku.webp"),
+    ).toBe("https://images.leermangaesp.net/portadas/kaoru-hana-wa-rin-to-saku.webp");
+    expect(
+      normalizeCoverUrl("https://imagizer.imageshack.com/img924/1234/abcd.jpg"),
+    ).toBe("https://imagizer.imageshack.com/img924/1234/abcd.jpg");
+    expect(
+      normalizeCoverUrl("https://dashboard.olympusbiblioteca.com/storage/covers/123.jpg"),
+    ).toBe("https://dashboard.olympusbiblioteca.com/storage/covers/123.jpg");
+    expect(
+      normalizeCoverUrl("https://media.imagesolymp.xyz/cover.jpg"),
+    ).toBe("https://media.imagesolymp.xyz/cover.jpg");
+    expect(
+      normalizeCoverUrl("https://otakuteca.com/images/books/cover.jpg"),
+    ).toBe("https://otakuteca.com/images/books/cover.jpg");
+    expect(
+      normalizeCoverUrl("https://cdn.shademanga.com/covers/cover.jpg"),
+    ).toBe("https://cdn.shademanga.com/covers/cover.jpg");
+  });
+
   it("rechaza URL de infraestructura propia no autorizada para covers externos", () => {
     const url = "https://mangalovers.club/uploads/covers/cover.webp";
     expect(normalizeCoverUrl(url)).toBeNull();
@@ -120,6 +141,8 @@ describe("isAllowedImageHost", () => {
   it("valida host exacto (sin abrir subdominios por defecto)", () => {
     expect(isAllowedImageHost("zonaolympus.milkchoco.online")).toBe(true);
     expect(isAllowedImageHost("images.mangalect.org")).toBe(true);
+    expect(isAllowedImageHost("images.leermangaesp.net")).toBe(true);
+    expect(isAllowedImageHost("imagizer.imageshack.com")).toBe(true);
     expect(isAllowedImageHost("sub.zonaolympus.milkchoco.online")).toBe(false);
     expect(isAllowedImageHost("cdn.images.mangalect.org")).toBe(false);
     expect(isAllowedImageHost("mangalect.org.evil.com")).toBe(false);
@@ -127,9 +150,18 @@ describe("isAllowedImageHost", () => {
 
   it("expone lista de hosts autorizados reales detectados", () => {
     const hosts = getAllowedImageHosts();
-    expect(hosts).toEqual(expect.arrayContaining(["zonaolympus.milkchoco.online", "images.mangalect.org"]));
+    expect(hosts).toEqual(expect.arrayContaining([
+      "zonaolympus.milkchoco.online",
+      "images.mangalect.org",
+      "images.leermangaesp.net",
+      "imagizer.imageshack.com",
+      "dashboard.olympusbiblioteca.com",
+      "media.imagesolymp.xyz",
+      "otakuteca.com",
+      "cdn.shademanga.com",
+    ]));
     expect(hosts).not.toContain("mangalect.org");
-    expect(hosts).not.toContain("dashboard.olympusbiblioteca.com");
+    expect(hosts).not.toContain("leermangaesp.net");
   });
 
   it("no hereda hosts configurados por entorno como allowlist global implicita", () => {
