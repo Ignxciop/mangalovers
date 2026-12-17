@@ -91,45 +91,47 @@ const FavoriteListItem = memo(function FavoriteListItem({
 }) {
     return (
         <div className="group animate-fade-in-up">
-            <Link
-                to={`/manga/${fav.series.slug}`}
-                state={{ from: fromUrl }}
-                className="relative block aspect-[3/4] rounded-lg overflow-hidden border border-white/10 dark:border-white/[0.05] shadow-lg cursor-pointer transition-all duration-200 group-hover:scale-[1.02] group-hover:shadow-[0_0_25px_-5px] group-hover:shadow-brand/30 group-hover:border-brand/20"
-            >
+            <div className="relative aspect-[3/4] rounded-lg overflow-hidden border border-white/10 dark:border-white/[0.05] shadow-lg transition-all duration-200 group-hover:scale-[1.02] group-hover:shadow-[0_0_25px_-5px] group-hover:shadow-brand/30 group-hover:border-brand/20">
                 <CoverImage
                     src={fav.series.cover}
                     alt={fav.series.name}
                     fallbackSrc={fav.series.fallbackCover}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-t from-brand/15 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-t from-brand/15 via-transparent to-transparent pointer-events-none" />
 
                 {isUpToDate(fav) &&
                     fav.lastReadChapterName && (
-                        <div className="absolute bottom-2 left-2 bg-primary/90 text-primary-foreground text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                        <div className="absolute bottom-2 left-2 z-10 bg-primary/90 text-primary-foreground text-[9px] font-bold px-1.5 py-0.5 rounded-full pointer-events-none">
                             {fav.status === "Terminado"
                                 ? "Finalizado"
                                 : "Al día"}
                         </div>
                     )}
                 {friends.length > 0 && (
-                    <div className="absolute bottom-2 right-2 z-10">
+                    <div className="absolute bottom-2 right-2 z-10 pointer-events-none">
                         <FriendAvatars friends={friends} size="xs" />
                     </div>
                 )}
-            </Link>
-
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onRequestRemove(fav.seriesId);
-                }}
-                className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-rose-400 transition-opacity hover:bg-black/70 opacity-100 md:opacity-0 md:group-hover:opacity-100"
-                title="Quitar de favoritos"
-                style={{ position: "absolute" }}
-            >
-                <Heart className="h-3.5 w-3.5 fill-rose-400" />
-            </button>
+                <Link
+                    to={`/manga/${fav.series.slug}`}
+                    state={{ from: fromUrl }}
+                    className="absolute inset-0 z-10"
+                    aria-label={fav.series.name}
+                />
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onRequestRemove(fav.seriesId);
+                    }}
+                    className="absolute top-2 right-2 z-20 p-1.5 rounded-full bg-black/50 text-rose-400 transition-opacity hover:bg-black/70 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                    title="Quitar de favoritos"
+                >
+                    <Heart className="h-3.5 w-3.5 fill-rose-400" />
+                </button>
+            </div>
 
             <div className="mt-3 space-y-2">
                 <Link

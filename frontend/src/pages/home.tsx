@@ -202,30 +202,26 @@ const MangaCard = memo(function MangaCard({
 }) {
     return (
         <div className="group animate-fade-in-up" style={{ animationDelay: `${index * 30}ms` }}>
-            <Link
-                to={`/manga/${manga.slug}`}
-                state={{ from: "/" }}
-                className="relative block aspect-[2/3] rounded-xl overflow-hidden border border-white/10 dark:border-white/[0.05] shadow-md transition-all duration-200 group-hover:scale-[1.03] group-hover:shadow-[0_0_25px_-5px] group-hover:shadow-brand/30 group-hover:border-brand/20 active:scale-[0.98] active:shadow-[0_0_25px_-3px] active:shadow-brand/50"
-            >
+            <div className="relative aspect-[2/3] rounded-xl overflow-hidden border border-white/10 dark:border-white/[0.05] shadow-md transition-all duration-200 group-hover:scale-[1.03] group-hover:shadow-[0_0_25px_-5px] group-hover:shadow-brand/30 group-hover:border-brand/20 active:scale-[0.98] active:shadow-[0_0_25px_-3px] active:shadow-brand/50">
                 <CoverImage src={manga.cover} alt={manga.name} priority={index === 0} fallbackSrc={manga.fallbackCover} />
                 {isFavorited && (
-                    <div className="absolute top-2 left-2 p-1.5 rounded-full bg-black/50 text-rose-400">
+                    <div className="absolute top-2 left-2 z-10 p-1.5 rounded-full bg-black/50 text-rose-400 pointer-events-none">
                         <Heart className="h-3 w-3 fill-rose-400" />
                     </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-t from-brand/20 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gradient-to-t from-brand/20 via-transparent to-transparent pointer-events-none" />
                 {friends.length > 0 && (
-                  <div className="absolute bottom-2 right-2 z-10">
-                    <FriendAvatars friends={friends} size="xs" />
-                  </div>
+                    <div className="absolute bottom-2 right-2 z-10 pointer-events-none">
+                        <FriendAvatars friends={friends} size="xs" />
+                    </div>
                 )}
                 {(() => {
                     const localLastRead = manga.lastReadChapterName ?? getLocalLastReadName(manga.id);
                     return (
                         <Badge
                             variant="secondary"
-                            className="absolute top-2 right-2 flex items-center gap-1 text-[9px] px-1.5 py-0 h-4"
+                            className="absolute top-2 right-2 z-10 flex items-center gap-1 text-[9px] px-1.5 py-0 h-4 pointer-events-none"
                         >
                             {localLastRead !== null && (
                                 <>
@@ -239,11 +235,17 @@ const MangaCard = memo(function MangaCard({
                         </Badge>
                     );
                 })()}
-                <div className="absolute bottom-2 left-2 flex items-center gap-1 text-[9px] text-white/60">
+                <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1 text-[9px] text-white/60 pointer-events-none">
                     <Clock className="h-2.5 w-2.5" />
                     {timeAgo(manga.lastChapterPublishedAt!)}
                 </div>
-            </Link>
+                <Link
+                    to={`/manga/${manga.slug}`}
+                    state={{ from: "/" }}
+                    className="absolute inset-0 z-10"
+                    aria-label={manga.name}
+                />
+            </div>
             <div className="mt-2">
                 <h3
                     className="text-[11px] font-semibold text-foreground truncate leading-tight"

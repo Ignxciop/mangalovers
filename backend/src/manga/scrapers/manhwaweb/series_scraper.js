@@ -11,6 +11,7 @@ import {
     createSeriesRelation,
 } from "../seriesMatcher.js";
 import { updateSeriesStatus } from "../resolveStatus.js";
+import { normalizeCoverUrl } from "../../coverUrl.js";
 
 const limit = pLimit(1);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -99,7 +100,7 @@ async function processSeries(seriesData, providerId, tipo) {
             .filter(Boolean) ?? [];
 
     
-    const cover = seriesData._imagen ?? null;
+    const cover = normalizeCoverUrl(seriesData._imagen ?? null);
     const chapterCount = seriesData._numero_cap ?? 0;
     const summary = metadata?._sinopsis ?? null;
 
@@ -119,7 +120,7 @@ async function processSeries(seriesData, providerId, tipo) {
                 },
                 update: {
                     name,
-                    cover,
+                    cover: cover ?? undefined,
                     status,
                     chapterCount,
                     type,

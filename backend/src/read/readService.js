@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma.js";
 import { NotFoundError } from "../utils/errors.js";
 import { getZonedParts } from "../utils/time.js";
 import { batchResolveFallbackCovers, resolveSeriesCluster } from "../manga/seriesCluster.js";
+import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
 // ─── Streak helpers ────────────────────────────────────────────
 
@@ -299,7 +300,7 @@ export async function getUserReadingStats(userId) {
       normalizedFavorites.push({
         ...fav,
         seriesId: primaryId,
-        series: { ...fav.series, id: cluster.primary.id, slug: cluster.primary.slug, name: cluster.primary.name, cover: cluster.primary.cover },
+        series: { ...fav.series, id: cluster.primary.id, slug: cluster.primary.slug, name: cluster.primary.name, cover: normalizeCoverUrl(cluster.primary.cover) },
       });
     }
   }
@@ -500,7 +501,7 @@ export async function getUserReadingStats(userId) {
 
       return {
         id: fav.series.id, name: fav.series.name, slug: fav.series.slug,
-        cover: fav.series.cover,
+        cover: normalizeCoverUrl(fav.series.cover),
         fallbackCover: fallbackCoverMap.get(fav.seriesId) ?? null,
         lastReadChapterName: lastRead != null ? String(lastRead) : null,
         lastAvailableChapterName: lastAvail != null ? String(lastAvail) : null, chaptersLeft,
@@ -734,7 +735,7 @@ export async function getFullStats(userId) {
     return {
       name: info?.name,
       slug: info?.slug,
-      cover: info?.cover,
+      cover: normalizeCoverUrl(info?.cover),
       fallbackCover: topFallbackMap.get(id) ?? null,
       chapterCount: info?.chapterCount,
       chaptersRead,

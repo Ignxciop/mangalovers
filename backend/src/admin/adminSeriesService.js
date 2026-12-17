@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma.js";
 import logger from "../config/logger.js";
 import { mergeSeries } from "../manga/scrapers/duplicateSeries.js";
 import { updateSeriesMetadata } from "../manga/scrapers/updateSeriesMetadata.js";
+import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
 const CHAPTERS_PER_PAGE = 20;
 
@@ -157,10 +158,11 @@ export class AdminSeriesService {
           where: { id: fallbackSeriesId },
           select: { cover: true },
         });
-        if (fallback.cover) {
+        const normalizedCover = normalizeCoverUrl(fallback.cover);
+        if (normalizedCover) {
           await prisma.series.update({
             where: { id: primarySeriesId },
-            data: { cover: fallback.cover },
+            data: { cover: normalizedCover },
           });
         }
       }

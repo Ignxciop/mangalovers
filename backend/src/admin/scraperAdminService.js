@@ -10,6 +10,7 @@ import { processChapterPages as processOlympusPages, fetchOlympusChapterPages } 
 import { processChapterPages as processManhwawebPages } from "../manga/scrapers/manhwaweb/pages_scraper.js";
 import { processChapterPages as processLeermangaespPages } from "../manga/scrapers/leermangaesp/pages_scraper.js";
 import logger from "../config/logger.js";
+import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
 const ALL_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
 const BASE_URL = "https://mangalect.org";
@@ -118,7 +119,7 @@ export class ScraperAdminService {
               where: { id: seriesId },
               data: {
                 name: d.name,
-                cover: d.cover ?? undefined,
+                cover: normalizeCoverUrl(d.cover) ?? undefined,
                 status: d.status?.name ?? undefined,
                 summary: d.summary ?? undefined,
                 chapterCount: d.chapter_count ?? undefined,
@@ -227,10 +228,20 @@ export class ScraperAdminService {
           const abs = $(".manga-cover img").attr("src");
           let cover = null;
           for (const candidate of [rel && buildCoverUrl(rel), abs && buildCoverUrl(abs)].filter(Boolean)) {
+            const normalizedCandidate = normalizeCoverUrl(candidate);
+            if (!normalizedCandidate) continue;
             try {
-              const head = await axios.head(candidate, { timeout: 5000 });
-              if (head.status >= 200 && head.status < 400) {
-                cover = candidate;
+              const head = await axios.head(normalizedCandidate, {
+                timeout: 5000,
+                maxRedirects: 0,
+                validateStatus: (status) => status >= 200 && status < 400,
+              });
+              // No seguir redirecciones: evita aceptar destinos no autorizados/no verificados.
+              if (head.status >= 300 && head.status < 400) {
+                continue;
+              }
+              if (head.status >= 200 && head.status < 300) {
+                cover = normalizedCandidate;
                 break;
               }
             } catch {
@@ -244,7 +255,7 @@ export class ScraperAdminService {
               data: {
                 summary: summary ?? undefined,
                 status: status ?? undefined,
-                cover: cover ?? undefined,
+                cover: normalizeCoverUrl(cover) ?? undefined,
                 metadataFetchedAt: new Date(),
               },
             });
