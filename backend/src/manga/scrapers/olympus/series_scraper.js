@@ -137,7 +137,7 @@ export async function processSeries(seriesData, providerId) {
             },
             update: {
                 name: seriesData.name,
-                cover: metadata?.cover ?? seriesData.cover ?? undefined,
+                cover: normalizeCoverUrl(metadata?.cover ?? seriesData.cover) ?? undefined,
                 chapterCount: seriesData.chapter_count,
                 status:
                     metadata?.status ?? seriesData.status?.name ?? undefined,

@@ -228,10 +228,20 @@ export class ScraperAdminService {
           const abs = $(".manga-cover img").attr("src");
           let cover = null;
           for (const candidate of [rel && buildCoverUrl(rel), abs && buildCoverUrl(abs)].filter(Boolean)) {
+            const normalizedCandidate = normalizeCoverUrl(candidate);
+            if (!normalizedCandidate) continue;
             try {
-              const head = await axios.head(candidate, { timeout: 5000 });
-              if (head.status >= 200 && head.status < 400) {
-                cover = candidate;
+              const head = await axios.head(normalizedCandidate, {
+                timeout: 5000,
+                maxRedirects: 0,
+                validateStatus: (status) => status >= 200 && status < 400,
+              });
+              // No seguir redirecciones: evita aceptar destinos no autorizados/no verificados.
+              if (head.status >= 300 && head.status < 400) {
+                continue;
+              }
+              if (head.status >= 200 && head.status < 300) {
+                cover = normalizedCandidate;
                 break;
               }
             } catch {

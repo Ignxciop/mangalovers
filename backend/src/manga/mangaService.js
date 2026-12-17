@@ -372,7 +372,7 @@ export async function getSeriesDetailBySlug(slug) {
       providerEntries.push({
         provider: ps.provider.name,
         externalSlug: ps.slug,
-        externalUrl: normalizeCoverUrl(ps.url),
+        externalUrl: ps.url ?? null,
       });
     }
   }
@@ -385,7 +385,7 @@ export async function getSeriesDetailBySlug(slug) {
           providerEntries.push({
             provider: ps.provider,
             externalSlug: ps.externalSlug,
-            externalUrl: normalizeCoverUrl(ps.externalUrl),
+            externalUrl: ps.externalUrl ?? null,
           });
         }
       }

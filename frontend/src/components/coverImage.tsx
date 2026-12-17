@@ -4,6 +4,7 @@ import { BookOpen, RefreshCw } from "lucide-react";
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
 const LOAD_TIMEOUT_MS = 8000;
+const MIN_IMAGE_SIZE = 10;
 
 interface CoverImageProps {
     src: string | null | undefined;
@@ -160,8 +161,22 @@ export function CoverImage({
                         decoding="async"
                         {...(priority ? { fetchPriority: "high" } : {})}
                         className="absolute inset-0 w-full h-full object-cover"
-                        onLoad={() => {
+                        onLoad={(e) => {
+                            const img = e.currentTarget;
+                            const knownSize = img.naturalWidth > 0 || img.naturalHeight > 0;
+                            const valid = !knownSize || (img.naturalWidth > MIN_IMAGE_SIZE && img.naturalHeight > MIN_IMAGE_SIZE);
                             clearTimers();
+                            if (!valid) {
+                                setState((prev) => {
+                                    const base = prev.key === sourcesKey ? prev : initialState(sourcesKey, sources.length > 0);
+                                    if (base.status !== "loading") return base;
+                                    if (base.sourceIndex < sources.length - 1) {
+                                        return { ...base, sourceIndex: base.sourceIndex + 1, attempt: 0, status: "loading" };
+                                    }
+                                    return { ...base, status: "error" };
+                                });
+                                return;
+                            }
                             setState((prev) => {
                                 const base = prev.key === sourcesKey ? prev : initialState(sourcesKey, sources.length > 0);
                                 if (base.status === "error") return base;

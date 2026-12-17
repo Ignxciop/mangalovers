@@ -122,6 +122,29 @@ it("no renderiza controles interactivos dentro del enlace en la estructura de ca
     expect(screen.getByRole("button", { name: /Reintentar carga de portada de One Piece/i })).toBeInTheDocument();
 });
 
+
+it("trata como fallida una imagen cargada con dimensiones invalidas y usa fallback", async () => {
+    render(
+        <div className="relative aspect-[2/3]">
+            <CoverImage
+                src="https://img.example/primary.jpg"
+                fallbackSrcs={["https://img.example/fallback.jpg"]}
+                alt="Serie"
+                priority
+            />
+        </div>,
+    );
+
+    const img0 = screen.getByAltText("Serie");
+    Object.defineProperty(img0, "naturalWidth", { value: 1, configurable: true });
+    Object.defineProperty(img0, "naturalHeight", { value: 1, configurable: true });
+    act(() => {
+        fireEvent.load(img0);
+    });
+
+    expect(screen.getByAltText("Serie").getAttribute("src")).toBe("https://img.example/fallback.jpg");
+});
+
 it("usa la fuente alternativa cuando la principal falla", async () => {
     render(
         <div className="relative aspect-[2/3]">

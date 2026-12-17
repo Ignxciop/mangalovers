@@ -32,6 +32,8 @@ const STATUS_MAP = {
     "Cancelado": "Abandonado por el scan",
 };
 
+import { isAllowedImageHost, normalizeCoverUrl } from "../../coverUrl.js";
+
 function buildCoverUrl(portada) {
     if (!portada) return null;
     if (portada.startsWith("http")) return portada;
@@ -39,10 +41,18 @@ function buildCoverUrl(portada) {
 }
 
 async function verifyUrl(url) {
-    if (!url) return false;
+    const normalized = normalizeCoverUrl(url);
+    if (!normalized) return false;
     try {
-        const res = await axios.head(url, { timeout: 5000 });
-        return res.status >= 200 && res.status < 400;
+        const res = await axios.head(normalized, {
+            timeout: 5000,
+            maxRedirects: 0,
+            validateStatus: (status) => status >= 200 && status < 400,
+        });
+        // No seguir redirecciones: si el recurso redirige, se rechaza para evitar
+        // aceptar destinos finales no verificados y para no hacer requests extra.
+        if (res.status >= 300 && res.status < 400) return false;
+        return res.status >= 200 && res.status < 300;
     } catch {
         return false;
     }
@@ -91,8 +101,10 @@ async function fetchMetadata(originalSlug, retries = 3) {
             const rel = $("body").attr("data-portada-rel");
             const abs = $(".manga-cover img").attr("src");
             for (const candidate of [rel && buildCoverUrl(rel), abs && buildCoverUrl(abs)].filter(Boolean)) {
-                if (await verifyUrl(candidate)) {
-                    cover = candidate;
+                const normalizedCandidate = normalizeCoverUrl(candidate);
+                if (!normalizedCandidate) continue;
+                if (await verifyUrl(normalizedCandidate)) {
+                    cover = normalizedCandidate;
                     break;
                 }
             }
@@ -158,7 +170,7 @@ async function processSeries(seriesData, providerId, tipo) {
 
     const metadata = await fetchMetadata(originalSlug);
 
-    const cover = buildCoverUrl(seriesData.portada);
+    const cover = normalizeCoverUrl(buildCoverUrl(seriesData.portada));
     const chapterCount = Math.floor(seriesData.ultimo_capitulo ?? 0);
 
     const genres = metadata?.genres?.length
@@ -174,7 +186,7 @@ async function processSeries(seriesData, providerId, tipo) {
                 create: {
                     name,
                     slug,
-                    cover,
+                    cover: normalizeCoverUrl(cover),
                     status,
                     summary,
                     chapterCount,
@@ -183,7 +195,7 @@ async function processSeries(seriesData, providerId, tipo) {
                 },
                 update: {
                     name,
-                    cover,
+                    cover: normalizeCoverUrl(cover) ?? undefined,
                     status,
                     chapterCount,
                     type,

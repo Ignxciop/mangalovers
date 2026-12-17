@@ -219,13 +219,13 @@ describe("batchResolveFallbackCovers", () => {
         primarySeriesId: 1,
         fallbackSeriesId: 2,
         primarySeries: { cover: null },
-        fallbackSeries: { cover: "https://example.com/cover.jpg" },
+        fallbackSeries: { cover: "https://images.mangalect.org/file/leermangaesp/cover.jpg" },
       },
     ]);
 
     const result = await batchResolveFallbackCovers([1]);
 
-    expect(result.get(1)).toBe("https://example.com/cover.jpg");
+    expect(result.get(1)).toBe("https://images.mangalect.org/file/leermangaesp/cover.jpg");
   });
 
   it("retorna cover de primaria para una fallback", async () => {
@@ -233,23 +233,23 @@ describe("batchResolveFallbackCovers", () => {
       {
         primarySeriesId: 1,
         fallbackSeriesId: 2,
-        primarySeries: { cover: "https://example.com/primary.jpg" },
+        primarySeries: { cover: "https://zonaolympus.milkchoco.online/img/240/primary.webp" },
         fallbackSeries: { cover: null },
       },
     ]);
 
     const result = await batchResolveFallbackCovers([2]);
 
-    expect(result.get(2)).toBe("https://example.com/primary.jpg");
+    expect(result.get(2)).toBe("https://zonaolympus.milkchoco.online/img/240/primary.webp");
   });
 
-  it("ignora urls invalidas", async () => {
+  it("ignora urls no autorizadas", async () => {
     prisma.seriesRelation.findMany.mockResolvedValue([
       {
         primarySeriesId: 1,
         fallbackSeriesId: 2,
         primarySeries: { cover: null },
-        fallbackSeries: { cover: "not-a-url" },
+        fallbackSeries: { cover: "https://evil.com/not-allowed.jpg" },
       },
     ]);
 
