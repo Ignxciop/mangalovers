@@ -651,5 +651,14 @@ export async function getRecommendedSeries(userId, limit = 14) {
     })
     .slice(0, limit);
 
-  return { series: scored, basedOn: topGenres };
+  const fallbackCoverMap = await batchResolveFallbackCovers(scored.map((s) => s.id));
+
+  return {
+    series: scored.map((s) => ({
+      ...s,
+      cover: normalizeCoverUrl(s.cover),
+      fallbackCover: fallbackCoverMap.get(s.id) ?? null,
+    })),
+    basedOn: topGenres,
+  };
 }
