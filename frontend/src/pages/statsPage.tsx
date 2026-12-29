@@ -211,36 +211,44 @@ function ActivityHeatmap({
 
 function MonthlyBar({ data }: { data: { label: string; count: number }[] }) {
     const max = Math.max(...data.map((d) => d.count), 1);
+    const maxBarHeight = 92;
 
     return (
         <div className="rounded-xl border border-white/10 dark:border-white/[0.05] bg-card p-5">
             <SectionHeader icon={BarChart3} title="Capítulos por mes" color="cyan" />
-            <div className="flex items-end gap-2 h-28">
-                {data.map((d) => (
-                    <div
-                        key={d.label}
-                        className="flex-1 flex flex-col items-center gap-1"
-                    >
-                        <span className="text-[10px] text-muted-foreground font-medium">
-                            {d.count > 0 ? d.count : ""}
-                        </span>
+            <div className="flex items-end gap-2" role="img" aria-label="Gráfico de capítulos leídos por mes">
+                {data.map((d) => {
+                    const barHeight = d.count > 0
+                        ? Math.max((d.count / max) * maxBarHeight, 8)
+                        : 3;
+                    return (
                         <div
-                            className="w-full relative flex items-end"
-                            style={{ height: "80px" }}
+                            key={d.label}
+                            className="flex min-w-0 flex-1 flex-col items-center gap-2"
+                            title={`${d.label}: ${d.count} capítulos`}
                         >
-                            <div
-                                className="w-full rounded-t-md bg-gradient-to-t from-brand to-brand-cyan transition-all duration-500 shadow-[0_0_8px_-3px] shadow-brand/30"
-                                style={{
-                                    height: `${(d.count / max) * 80}px`,
-                                    minHeight: d.count > 0 ? "4px" : "0",
-                                }}
-                            />
+                            <div className="flex h-[124px] w-full items-end justify-center">
+                                <div
+                                    className={`relative w-full max-w-12 rounded-t-md transition-all duration-500 ${
+                                        d.count > 0
+                                            ? "bg-gradient-to-t from-brand to-brand-cyan shadow-[0_0_8px_-3px] shadow-brand/30"
+                                            : "bg-muted"
+                                    }`}
+                                    style={{ height: `${barHeight}px` }}
+                                >
+                                    {d.count > 0 && (
+                                        <span className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                                            {d.count}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="w-full truncate text-center text-[10px] text-muted-foreground">
+                                {d.label}
+                            </span>
                         </div>
-                        <span className="text-[10px] text-muted-foreground">
-                            {d.label}
-                        </span>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );
