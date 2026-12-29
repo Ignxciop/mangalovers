@@ -1,7 +1,8 @@
 import axios from "axios";
-import logger from "../config/logger.js";
 
-const BLOCKED_DOMAINS = ["img1mw.xyz", "img1mw.xyz"];
+const BLOCKED_DOMAINS = ["img1mw.xyz"];
+export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+export const MAX_REDIRECTS = 3;
 
 const BROWSER_HEADERS = {
   "User-Agent":
@@ -17,15 +18,46 @@ const BROWSER_HEADERS = {
   "Sec-Ch-Ua-Platform": '"Windows"',
 };
 
-export function needsProxy(url) {
+function proxyError(statusCode, message) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+function parseUpstreamUrl(value, base) {
   try {
-    const hostname = new URL(url).hostname;
-    return BLOCKED_DOMAINS.some(
-      (d) => hostname === d || hostname.endsWith(`.${d}`),
-    );
+    const parsed = base ? new URL(value, base) : new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function isBlockedImageHost(parsed) {
+  const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
+  return BLOCKED_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+  );
+}
+
+export function needsProxy(url) {
+  const parsed = parseUpstreamUrl(url);
+  return Boolean(parsed && isBlockedImageHost(parsed));
+}
+
+/**
+ * Solo se proxean imágenes del CDN bloqueado. Se valida también cada salto
+ * de redirección para evitar SSRF hacia la red interna o metadata cloud.
+ */
+export function validateUpstreamUrl(url, base) {
+  const parsed = parseUpstreamUrl(url, base);
+  if (!parsed) {
+    throw proxyError(400, "URL de imagen inválida");
+  }
+  if (!isBlockedImageHost(parsed)) {
+    throw proxyError(403, "Dominio de imagen no permitido");
+  }
+  return parsed;
 }
 
 export function proxyUrl(url) {
@@ -33,20 +65,37 @@ export function proxyUrl(url) {
   return `/api/proxy/image?url=${encodeURIComponent(url)}`;
 }
 
-export async function fetchProxiedImage(imageUrl) {
-  const referer = new URL(imageUrl);
-  const domain = referer.hostname;
+export async function fetchProxiedImage(imageUrl, { signal } = {}) {
+  let current = validateUpstreamUrl(imageUrl);
 
-  const response = await axios.get(imageUrl, {
-    responseType: "stream",
-    headers: {
-      ...BROWSER_HEADERS,
-      Referer: `https://${domain}/`,
-    },
-    timeout: 15000,
-    maxRedirects: 5,
-    validateStatus: (status) => status < 500,
-  });
+  for (let redirects = 0; ; redirects++) {
+    const response = await axios.get(current.toString(), {
+      responseType: "stream",
+      headers: {
+        ...BROWSER_HEADERS,
+        Referer: `https://${current.hostname}/`,
+      },
+      timeout: 15000,
+      maxRedirects: 0,
+      maxContentLength: MAX_IMAGE_BYTES,
+      maxBodyLength: MAX_IMAGE_BYTES,
+      signal,
+      validateStatus: (status) => status >= 200 && status < 400,
+    });
 
-  return response;
+    if (response.status >= 300 && response.status < 400) {
+      response.data?.destroy?.();
+      const location = response.headers.location;
+      if (!location) {
+        throw proxyError(502, "Redirección de imagen inválida");
+      }
+      if (redirects >= MAX_REDIRECTS) {
+        throw proxyError(502, "Demasiadas redirecciones de imagen");
+      }
+      current = validateUpstreamUrl(location, current);
+      continue;
+    }
+
+    return response;
+  }
 }

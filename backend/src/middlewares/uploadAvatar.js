@@ -1,6 +1,7 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { randomUUID } from "crypto";
 import sharp from "sharp";
 
 const UPLOAD_DIR = path.resolve("uploads/avatars");
@@ -20,7 +21,10 @@ const fileFilter = (_req, file, cb) => {
 export const upload = multer({ storage, fileFilter, limits: { fileSize: MAX_SIZE } });
 
 export async function processAvatar(file) {
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
+  if (!file?.buffer) {
+    throw Object.assign(new Error("Archivo de avatar requerido"), { statusCode: 400 });
+  }
+  const filename = `${Date.now()}-${randomUUID()}.webp`;
   const outputPath = path.join(UPLOAD_DIR, filename);
 
   if (!fs.existsSync(UPLOAD_DIR)) {
@@ -37,7 +41,7 @@ export async function processAvatar(file) {
 
 export function removeAvatar(filename) {
   if (!filename) return;
-  const filePath = path.join(UPLOAD_DIR, filename);
+  const filePath = path.join(UPLOAD_DIR, path.basename(filename));
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
   }

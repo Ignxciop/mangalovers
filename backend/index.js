@@ -42,20 +42,23 @@ import { adminChatReportRoutes } from "./src/chat/chatReportRoutes.js";
 import { adminChatModerationRoutes } from "./src/chat/chatModerationRoutes.js";
 import userRoutes from "./src/users/userRoutes.js";
 import proxyRoutes from "./src/proxy/proxyRoutes.js";
-import { ActivityLogService } from "./src/activityLog/activityLogService.js";
 import { prisma } from "./src/config/prisma.js";
 
 const app = express();
 const server = http.createServer(app);
 const PORT = config.PORT;
 
+app.disable("x-powered-by");
 app.set("trust proxy", config.TRUST_PROXY_HOPS);
 
 const isTest = process.env.VITEST === "true";
 
 const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "").split(",").map((s) => s.trim()).filter(Boolean);
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    strictTransportSecurity: { maxAge: 15552000, includeSubDomains: true },
+}));
 app.use(
     cors({
         origin: (origin, callback) => {
@@ -70,7 +73,7 @@ app.use(
         allowedHeaders: ["Content-Type", "Authorization"],
     }),
 );
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json({ limit: "100kb", strict: true }));
 app.use(cookieParser());
 
 app.use(pinoHttp({
@@ -106,16 +109,6 @@ app.get("/api/health", async (req, res) => {
         res.status(200).json({ status: "OK", db: "connected" });
     } catch {
         res.status(503).json({ status: "error", db: "disconnected" });
-    }
-});
-app.get("/api/debug/log-test", async (req, res) => {
-    try {
-        const { userId, event = "LOGIN" } = req.query;
-        if (!userId) return res.status(400).json({ error: "Falta userId" });
-        const result = await ActivityLogService.logEvent(userId, event, { test: true }, req.ip, req.headers["user-agent"]);
-        res.json({ success: true, data: result });
-    } catch (e) {
-        res.status(500).json({ success: false, error: e.message });
     }
 });
 app.use("/api/auth", authRoutes);
