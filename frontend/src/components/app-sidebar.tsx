@@ -6,12 +6,12 @@ import {
     SidebarGroup,
     SidebarHeader,
     SidebarMenu,
-    SidebarMenuButton,
     SidebarMenuItem,
     SidebarGroupLabel,
     SidebarGroupContent,
     useSidebar,
 } from "@/components/ui/sidebar";
+import { SidebarNavItem } from "@/components/sidebar-nav-item";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
     DropdownMenu,
@@ -39,7 +39,6 @@ import {
     House,
     LibraryBig,
     Heart,
-    ChevronRight,
     Settings,
     BarChart3,
     Users,
@@ -50,90 +49,11 @@ import {
     BookHeart,
 } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
-import { useLocation, Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
-
-import { SidebarMenuBadge } from "@/components/ui/sidebar";
 
 const DONATE_URL =
     import.meta.env.VITE_DONATE_URL ?? "https://buymeacoffee.com/josenunez";
-
-function NavItem({
-    href,
-    icon: Icon,
-    label,
-    badge,
-    disabled = false,
-}: {
-    href: string;
-    icon: React.ElementType;
-    label: string;
-    badge?: number;
-    disabled?: boolean;
-}) {
-    const { state, isMobile, setOpenMobile } = useSidebar();
-    const collapsed = !isMobile && state === "collapsed";
-    const location = useLocation();
-    const isActive = location.pathname === href;
-
-    if (disabled) {
-        return (
-            <span
-                className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg opacity-30 cursor-not-allowed select-none transition-[opacity,background-color]",
-                    collapsed && "justify-center px-2",
-                )}
-                title={collapsed ? label : undefined}
-                aria-disabled="true"
-            >
-                <Icon className="size-4 shrink-0 transition-transform group-hover:scale-110" aria-hidden="true" />
-                {!collapsed && (
-                    <span className="text-sm font-medium">{label}</span>
-                )}
-            </span>
-        );
-    }
-
-    const handleClick = () => {
-        if (isMobile) {
-            setOpenMobile(false);
-        }
-    };
-
-    return (
-        <Link
-            to={href}
-            onClick={handleClick}
-            className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group relative",
-                isActive
-                    ? "bg-gradient-to-r from-primary/90 to-primary text-primary-foreground shadow-sm shadow-brand/20"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
-                collapsed && "justify-center px-2",
-            )}
-            title={collapsed ? label : undefined}
-        >
-            {!collapsed && isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-primary-foreground/70" />
-            )}
-            <Icon
-                className={cn(
-                    "size-4 shrink-0 transition-all duration-200 group-hover:scale-110 group-hover:rotate-[8deg]",
-                    isActive && "text-primary-foreground",
-                )}
-            />
-            {!collapsed && <span>{label}</span>}
-            {!collapsed && badge != null && badge > 0 && (
-                <SidebarMenuBadge className="relative right-auto bg-gradient-to-r from-brand/90 to-brand-cyan/90 text-white text-[10px] font-extrabold leading-none min-w-[20px] h-[18px] px-1.5 flex items-center justify-center rounded-full shadow-sm shadow-brand/20 ring-1 ring-white/10 animate-in fade-in zoom-in duration-200">
-                    {badge > 99 ? "99+" : badge}
-                </SidebarMenuBadge>
-            )}
-            {!collapsed && isActive && (
-                <ChevronRight className="ml-auto size-3 opacity-60" />
-            )}
-        </Link>
-    );
-}
 
 const SidebarUserSection = memo(function SidebarUserSection({
     collapsed,
@@ -165,18 +85,28 @@ const SidebarUserSection = memo(function SidebarUserSection({
     };
 
     return (
-        <SidebarFooter className={cn("pb-4", collapsed ? "px-1" : "px-2")}>
-            <div className="mb-3 h-px bg-border mx-1" />
+        <SidebarFooter className="gap-0 px-3 pb-3 pt-2">
+            <div className="mx-auto mb-3 h-px w-full bg-sidebar-border" />
 
             <SidebarMenu>
                 <SidebarMenuItem>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <SidebarMenuButton
-                                size="lg"
+                            <button
+                                type="button"
+                                aria-label="Abrir menú de cuenta"
+                                title={
+                                    collapsed
+                                        ? isAuthenticated
+                                            ? `${user?.name ?? ""} ${user?.lastname ?? ""}`.trim()
+                                            : "Invitado"
+                                        : undefined
+                                }
                                 className={cn(
-                                    "rounded-xl border border-border bg-muted/50 hover:bg-muted transition-[background-color,border-color] duration-150 data-[state=open]:bg-muted data-[state=open]:border-primary/30",
-                                    collapsed && "justify-center px-2",
+                                    "flex items-center rounded-xl border border-sidebar-border bg-sidebar-accent/55 text-left outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-primary/35 data-[state=open]:bg-sidebar-accent",
+                                    collapsed
+                                        ? "mx-auto size-11 justify-center p-0"
+                                        : "w-full gap-3 px-2.5 py-2.5",
                                 )}
                             >
                                 <div className="relative shrink-0">
@@ -206,10 +136,10 @@ const SidebarUserSection = memo(function SidebarUserSection({
                                     </Avatar>
                                     <span
                                         className={cn(
-                                            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background",
+                                            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar",
                                             isAuthenticated
                                                 ? "bg-emerald-500"
-                                                : "bg-muted-foreground/40",
+                                                : "bg-muted-foreground/50",
                                         )}
                                     />
                                 </div>
@@ -228,7 +158,7 @@ const SidebarUserSection = memo(function SidebarUserSection({
                                                     : ""}
                                             </span>
                                             {isAuthenticated && user?.alias && (
-                                                <span className="text-muted-foreground/60 truncate text-xs">
+                                                <span className="text-muted-foreground truncate text-xs">
                                                     @{user.alias}
                                                 </span>
                                             )}
@@ -236,13 +166,13 @@ const SidebarUserSection = memo(function SidebarUserSection({
                                         <EllipsisVertical className="ml-auto size-4 text-muted-foreground shrink-0" />
                                     </>
                                 )}
-                            </SidebarMenuButton>
+                            </button>
                         </DropdownMenuTrigger>
 
                         <DropdownMenuContent
                             className="w-60 rounded-xl shadow-lg border border-border"
                             side="top"
-                            align="end"
+                            align={collapsed ? "start" : "end"}
                             sideOffset={8}
                         >
                             <DropdownMenuLabel className="p-0 font-normal">
@@ -384,7 +314,7 @@ const SidebarUserSection = memo(function SidebarUserSection({
                                             className="rounded-lg cursor-pointer gap-2.5 text-rose-500 focus:text-rose-500 focus:bg-rose-500/10"
                                         >
                                             <LogOut className="h-4 w-4" />
-                                            <span>Cerrar Sesión</span>
+                                            <span>Cerrar sesión</span>
                                         </DropdownMenuItem>
                                     </>
                                 ) : (
@@ -395,7 +325,7 @@ const SidebarUserSection = memo(function SidebarUserSection({
                                             className="rounded-lg cursor-pointer gap-2.5 text-primary focus:text-primary focus:bg-primary/10"
                                         >
                                             <LogIn className="h-4 w-4" />
-                                            <span>Iniciar Sesión</span>
+                                            <span>Iniciar sesión</span>
                                         </DropdownMenuItem>
                                     </>
                                 )}
@@ -424,68 +354,89 @@ export function AppSidebar() {
             onClose={() => setShowSuggestionForm(false)}
         />
         <Sidebar collapsible={sidebarCollapsible}>
-            <SidebarHeader className={cn(isMobile && "border-b border-border")}>
-                {isMobile ? (
-                    <div className="flex items-center justify-center h-14 px-1">
-                        <Link to="/" className="flex items-center gap-2" onClick={() => setOpenMobile(false)}>
-                            <div className="flex items-center justify-center size-8 rounded-lg bg-gradient-to-br from-brand to-brand-cyan text-white shrink-0 shadow-sm">
-                                <BookHeart className="size-4" />
-                            </div>
-                            <span className="font-extrabold text-lg tracking-tight">Mangalovers</span>
-                        </Link>
-                    </div>
-                ) : (
-                    <div className="h-16" />
+            <SidebarHeader
+                className={cn(
+                    "h-16 flex-row items-center px-3 py-0",
+                    isMobile && "border-b border-sidebar-border px-4",
                 )}
+            >
+                <Link
+                    to="/"
+                    onClick={() => {
+                        if (isMobile) setOpenMobile(false);
+                    }}
+                    title={collapsed ? "Mangalovers" : undefined}
+                    className={cn(
+                        "flex items-center",
+                        collapsed ? "w-full justify-center" : "gap-2.5",
+                    )}
+                >
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-cyan text-white shadow-[0_6px_16px_-6px] shadow-brand/60">
+                        <BookHeart className="size-[18px]" aria-hidden="true" />
+                    </div>
+                    {!collapsed && (
+                        <span className="text-lg font-extrabold tracking-tight">
+                            Mangalovers
+                        </span>
+                    )}
+                </Link>
             </SidebarHeader>
 
-            <SidebarContent className={cn("px-2", collapsed && "px-1")}>
-                <SidebarGroup>
+            <SidebarContent className="px-3 pt-3">
+                <SidebarGroup className={cn("p-0", !collapsed && "px-0.5")}>
                     {!collapsed && (
-                        <SidebarGroupLabel className="px-3 mb-1 text-[10px] uppercase tracking-widest text-muted-foreground/60 font-semibold">
+                        <SidebarGroupLabel className="mb-2 h-6 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                             Navegación
                         </SidebarGroupLabel>
                     )}
                     <SidebarGroupContent>
-                        <SidebarMenu className="gap-0.5">
+                        <SidebarMenu className={cn("gap-1", collapsed && "gap-1.5")}>
                             <SidebarMenuItem>
-                                <NavItem href="/" icon={House} label="Inicio" />
+                                <SidebarNavItem href="/" icon={House} label="Inicio" />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/mangas"
                                     icon={LibraryBig}
                                     label="Catálogo"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/favoritos"
                                     icon={Heart}
                                     label="Favoritos"
                                     disabled={!isAuthenticated}
                                 />
-                                <NavItem
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarNavItem
                                     href="/amigos"
                                     icon={Users}
                                     label="Amigos"
                                     disabled={!isAuthenticated}
                                     badge={pendingFriendCount}
                                 />
-                                <NavItem
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarNavItem
                                     href="/estadisticas"
                                     icon={BarChart3}
                                     label="Estadísticas"
                                     disabled={!isAuthenticated}
                                 />
-                                <NavItem
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarNavItem
                                     href="/notificaciones"
                                     icon={Bell}
                                     label="Notificaciones"
                                     disabled={!isAuthenticated}
                                     badge={unreadNotifCount}
                                 />
-                                <NavItem
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarNavItem
                                     href="/chat"
                                     icon={MessageCircle}
                                     label="Chat global"
