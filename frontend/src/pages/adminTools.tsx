@@ -17,7 +17,6 @@ import {
 
 const ALL_PROVIDERS = [
     { id: "olympus", label: "Olympus" },
-    { id: "manhwaweb", label: "Manhwaweb" },
     { id: "leermangaesp", label: "LeerMangaEsp" },
 ];
 

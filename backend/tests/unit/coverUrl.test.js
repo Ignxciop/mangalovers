@@ -36,9 +36,6 @@ describe("normalizeCoverUrl", () => {
       normalizeCoverUrl("https://images.leermangaesp.net/portadas/kaoru-hana-wa-rin-to-saku.webp"),
     ).toBe("https://images.leermangaesp.net/portadas/kaoru-hana-wa-rin-to-saku.webp");
     expect(
-      normalizeCoverUrl("https://imagizer.imageshack.com/img924/1234/abcd.jpg"),
-    ).toBe("https://imagizer.imageshack.com/img924/1234/abcd.jpg");
-    expect(
       normalizeCoverUrl("https://dashboard.olympusbiblioteca.com/storage/covers/123.jpg"),
     ).toBe("https://dashboard.olympusbiblioteca.com/storage/covers/123.jpg");
     expect(
@@ -142,7 +139,6 @@ describe("isAllowedImageHost", () => {
     expect(isAllowedImageHost("zonaolympus.milkchoco.online")).toBe(true);
     expect(isAllowedImageHost("images.mangalect.org")).toBe(true);
     expect(isAllowedImageHost("images.leermangaesp.net")).toBe(true);
-    expect(isAllowedImageHost("imagizer.imageshack.com")).toBe(true);
     expect(isAllowedImageHost("sub.zonaolympus.milkchoco.online")).toBe(false);
     expect(isAllowedImageHost("cdn.images.mangalect.org")).toBe(false);
     expect(isAllowedImageHost("mangalect.org.evil.com")).toBe(false);
@@ -154,7 +150,6 @@ describe("isAllowedImageHost", () => {
       "zonaolympus.milkchoco.online",
       "images.mangalect.org",
       "images.leermangaesp.net",
-      "imagizer.imageshack.com",
       "dashboard.olympusbiblioteca.com",
       "media.imagesolymp.xyz",
       "otakuteca.com",

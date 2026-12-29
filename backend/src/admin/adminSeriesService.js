@@ -102,11 +102,7 @@ export class AdminSeriesService {
       throw error;
     }
 
-    const manhwaweb = await prisma.provider.findUnique({
-      where: { name: "manhwaweb" },
-    });
-
-    await mergeSeries(keepId, dropId, manhwaweb?.id ?? 0);
+    await mergeSeries(keepId, dropId);
 
     await prisma.seriesAlias.upsert({
       where: { alias: drop.name.toLowerCase() },

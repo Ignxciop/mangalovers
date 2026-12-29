@@ -128,7 +128,7 @@ export class AdminMetricsService {
   }
 
   static async getScraperMetrics() {
-    const ACTIVE_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
+    const ACTIVE_PROVIDERS = ["olympus", "leermangaesp"];
 
     const [recentRuns, seriesByProvider] = await Promise.all([
       prisma.scraperRun.findMany({

@@ -2,7 +2,7 @@ import { prisma } from "../../config/prisma.js";
 import logger from "../../config/logger.js";
 import { resolveStatus } from "../scrapers/resolveStatus.js";
 
-export async function mergeSeries(keepId, dropId, manhwawebId) {
+export async function mergeSeries(keepId, dropId) {
   await prisma.$transaction(async (tx) => {
     const existingChapters = await tx.chapter.findMany({
       where: { seriesId: keepId },
@@ -67,29 +67,6 @@ export async function mergeSeries(keepId, dropId, manhwawebId) {
       }
     }
 
-    const mwPs = await tx.providerSeries.findFirst({
-      where: { providerId: manhwawebId, seriesId: dropId },
-    });
-
-    if (mwPs) {
-      const existingLink = await tx.providerSeries.findUnique({
-        where: {
-          providerId_seriesId: {
-            providerId: manhwawebId,
-            seriesId: keepId,
-          },
-        },
-      });
-
-      if (existingLink) {
-        await tx.providerSeries.delete({ where: { id: mwPs.id } });
-      } else {
-        await tx.providerSeries.update({
-          where: { id: mwPs.id },
-          data: { seriesId: keepId },
-        });
-      }
-    }
 
     const droppedSeries = await tx.series.findUnique({
       where: { id: dropId },

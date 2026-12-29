@@ -23,7 +23,7 @@ import {
 
 const PROVIDER_COLORS: Record<string, string> = {
     olympus: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30",
-    manhwaweb: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    leermangaesp: "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/30",
 };
 
 function SearchableSelect({ value, onChange, placeholder, excludeId, label }: {
@@ -315,7 +315,7 @@ export default function AdminSeries() {
                     >
                         <option value="">Todos los providers</option>
                         <option value="olympus">Olympus</option>
-                        <option value="manhwaweb">Manhwaweb</option>
+                        <option value="leermangaesp">LeerMangaEsp</option>
                     </select>
                     <Button variant="outline" onClick={() => setShowRelation(true)}>
                         <Link2 className="size-4" /> Vincular

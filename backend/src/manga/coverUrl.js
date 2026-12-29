@@ -3,7 +3,6 @@ const DEFAULT_OLYMPUS_IMAGE_HOST = "https://zonaolympus.milkchoco.online";
 // Hosts reales de imágenes detectados en código/BD de producción:
 // - Olympus: zonaolympus.milkchoco.online sirve /img/... (relativas /img/...) y legacy dashboard/media.
 // - Leermangaesp/Mangalect: images.mangalect.org (actual) e images.leermangaesp.net (legacy).
-// - Manhwaweb: imagizer.imageshack.com.
 // - Casos legacy puntuales detectados en BD: otakuteca.com, cdn.shademanga.com.
 const ALLOWED_IMAGE_HOSTS = new Set([
   "zonaolympus.milkchoco.online",
@@ -11,7 +10,6 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   "media.imagesolymp.xyz",
   "images.mangalect.org",
   "images.leermangaesp.net",
-  "imagizer.imageshack.com",
   "otakuteca.com",
   "cdn.shademanga.com",
 ]);

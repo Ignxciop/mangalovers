@@ -52,7 +52,7 @@ export async function initScraperCron() {
   const config = await prisma.scraperConfig.findFirst();
   const interval = config?.intervalMinutes ?? 60;
   const autoEnabled = config?.autoEnabled ?? true;
-  const enabledProviders = config?.enabledProviders ?? ["olympus", "manhwaweb", "leermangaesp"];
+  const enabledProviders = config?.enabledProviders ?? ["olympus", "leermangaesp"];
 
   if (timeoutHandle) {
     clearTimeout(timeoutHandle);
