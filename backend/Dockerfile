@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24-alpine
 
 RUN apk add --no-cache wget
 
@@ -20,7 +20,7 @@ RUN mkdir -p /app/uploads/avatars && chown -R nodejs:nodejs /app/uploads
 COPY --chown=nodejs:nodejs . .
 
 COPY docker-entrypoint.sh .
-RUN chmod +x docker-entrypoint.sh
+RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
 
 USER nodejs
 
