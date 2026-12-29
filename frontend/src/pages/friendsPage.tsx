@@ -107,7 +107,7 @@ function UserInfo({
                 {name} {lastname}
             </span>
             {alias && (
-                <span className="text-xs text-muted-foreground/70 truncate">
+                <span className="truncate text-xs text-muted-foreground">
                     @{alias}
                 </span>
             )}
@@ -230,14 +230,27 @@ function ActivityItem({
                         {icon}
                     </span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-snug">
-                    {event === "MARK_READ"
-                        ? `Leyó capítulo ${metadata.chapterName ?? "x"} de "${metadata.seriesName ?? "una serie"}"`
-                        : event === "ADD_FAVORITE"
-                          ? `Añadió "${metadata.seriesName ?? "una serie"}" a favoritos`
-                          : `Quitó "${metadata.seriesName ?? "una serie"}" de favoritos`}
+                <p className="text-xs leading-snug text-muted-foreground">
+                    {(() => {
+                        const clean = (value: unknown) => {
+                            if (typeof value !== "string") return null;
+                            const trimmed = value.trim();
+                            return !trimmed || /^(undefined|null)$/i.test(trimmed) ? null : trimmed;
+                        };
+                        const series = clean(metadata.seriesName);
+                        if (event === "MARK_READ") {
+                            const chapter = clean(metadata.chapterName);
+                            if (chapter && series) return `Leyó el capítulo ${chapter} de "${series}"`;
+                            if (series) return `Leyó un capítulo de "${series}"`;
+                            return chapter ? `Leyó el capítulo ${chapter}` : "Leyó un capítulo";
+                        }
+                        if (event === "ADD_FAVORITE") {
+                            return `Añadió ${series ? `"${series}"` : "una serie"} a favoritos`;
+                        }
+                        return `Quitó ${series ? `"${series}"` : "una serie"} de favoritos`;
+                    })()}
                 </p>
-                <span className="text-[10px] text-muted-foreground/50 mt-0.5">
+                <span className="mt-0.5 text-[11px] text-muted-foreground">
                     {timeAgo(createdAt)}
                 </span>
             </div>
