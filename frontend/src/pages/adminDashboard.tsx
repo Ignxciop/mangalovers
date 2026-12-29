@@ -193,7 +193,7 @@ export default function AdminDashboard() {
                     <div className="space-y-6">
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                             <StatCard icon={Users} label="Usuarios" value={metrics.users.total.toLocaleString()} sub={`${metrics.users.admins} admins`} accent="primary" />
-                            <StatCard icon={BookOpen} label="Series" value={metrics.content.series.toLocaleString()} sub={`${metrics.content.updatedToday} actualizadas hoy`} accent="emerald" />
+                            <StatCard icon={BookOpen} label="Series" value={metrics.content.series.toLocaleString()} sub={`${metrics.content.updatedToday} hoy`} accent="emerald" />
                             <StatCard icon={FileText} label="Capítulos" value={metrics.content.chapters.toLocaleString()} sub={`${metrics.content.chaptersToday} nuevos hoy`} accent="sky" />
                             <StatCard icon={Lightbulb} label="Sugerencias" value={metrics.suggestions.total} sub={`${metrics.suggestions.open} abiertas`} accent="amber" />
                             <StatCard icon={Activity} label="Activos hoy" value={metrics.users.activeToday} sub={`${metrics.users.activeWeek} esta semana`} accent="rose" />

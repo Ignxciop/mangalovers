@@ -176,41 +176,83 @@ const REPORT_REASON_LABELS: Record<string, string> = {
     OTHER: "otro",
 };
 
+function cleanText(value: unknown): string | null {
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    if (!trimmed || /^(undefined|null)$/i.test(trimmed)) return null;
+    return trimmed;
+}
+
 function formatLogMetadata(event: string, metadata: Record<string, unknown> | null): string {
-    if (!metadata) return "";
+    const data = metadata ?? {};
     switch (event) {
-        case "REGISTER":
-            return `Se registró con ${metadata.email}`;
+        case "REGISTER": {
+            const email = cleanText(data.email);
+            return email ? `Se registró con ${email}` : "Creó su cuenta";
+        }
         case "LOGIN": {
-            const parts = [`Inició sesión con ${metadata.email}`];
-            if (metadata.provider) parts.push(`(proveedor: ${metadata.provider})`);
-            return parts.join(" ");
+            const email = cleanText(data.email);
+            const provider = cleanText(data.provider);
+            const base = email
+                ? `Inició sesión con ${email}`
+                : "Inició sesión desde un dispositivo desconocido";
+            return provider ? `${base} (proveedor: ${provider})` : base;
         }
         case "LOGOUT":
-            return metadata.allSessions ? "Cerró sesión en todos los dispositivos" : "Cerró sesión";
+            return data.allSessions ? "Cerró sesión en todos los dispositivos" : "Cerró sesión";
         case "ADD_FAVORITE":
-            return `Añadió "${metadata.seriesName}" a favoritos`;
+            return `Añadió "${cleanText(data.seriesName) ?? "una serie"}" a favoritos`;
         case "REMOVE_FAVORITE":
-            return `Quitó "${metadata.seriesName}" de favoritos`;
-        case "MARK_READ":
-            return `Leyó "${metadata.chapterName}" de "${metadata.seriesName}"`;
-        case "SEND_SUGGESTION":
-            return `Envió sugerencia: "${metadata.title}"`;
-        case "UPDATE_SUGGESTION_STATUS":
-            return `"${metadata.title}" cambió de ${SUGGESTION_STATUS_LABELS[String(metadata.oldStatus)] ?? metadata.oldStatus} a ${SUGGESTION_STATUS_LABELS[String(metadata.newStatus)] ?? metadata.newStatus}`;
-        case "UPDATE_ROLE":
-            return `${metadata.targetUserName} pasó de ${ROLE_LABELS[String(metadata.oldRole)] ?? metadata.oldRole} a ${ROLE_LABELS[String(metadata.newRole)] ?? metadata.newRole}`;
+            return `Quitó "${cleanText(data.seriesName) ?? "una serie"}" de favoritos`;
+        case "MARK_READ": {
+            const chapter = cleanText(data.chapterName);
+            const series = cleanText(data.seriesName);
+            if (chapter && series) return `Leyó el capítulo ${chapter} de "${series}"`;
+            if (series) return `Leyó un capítulo de "${series}"`;
+            if (chapter) return `Leyó el capítulo ${chapter}`;
+            return "Leyó un capítulo";
+        }
+        case "SEND_SUGGESTION": {
+            const title = cleanText(data.title);
+            return title ? `Envió la sugerencia "${title}"` : "Envió una sugerencia";
+        }
+        case "UPDATE_SUGGESTION_STATUS": {
+            const title = cleanText(data.title);
+            const oldStatus = cleanText(data.oldStatus);
+            const newStatus = cleanText(data.newStatus);
+            const subject = title ? `La sugerencia "${title}"` : "La sugerencia";
+            return `${subject} pasó de ${SUGGESTION_STATUS_LABELS[oldStatus ?? ""] ?? oldStatus ?? "pendiente"} a ${SUGGESTION_STATUS_LABELS[newStatus ?? ""] ?? newStatus ?? "un nuevo estado"}`;
+        }
+        case "UPDATE_ROLE": {
+            const name = cleanText(data.targetUserName) ?? "El usuario";
+            const oldRole = cleanText(data.oldRole);
+            const newRole = cleanText(data.newRole);
+            return `${name} pasó de ${ROLE_LABELS[oldRole ?? ""] ?? oldRole ?? "usuario"} a ${ROLE_LABELS[newRole ?? ""] ?? newRole ?? "otro rol"}`;
+        }
         case "UPDATE_USER_STATUS": {
-            let text = `${metadata.targetUserName} pasó de ${USER_STATUS_LABELS[String(metadata.oldStatus)] ?? metadata.oldStatus} a ${USER_STATUS_LABELS[String(metadata.newStatus)] ?? metadata.newStatus}`;
-            if (metadata.suspendedUntil) {
-                text += ` hasta el ${new Date(String(metadata.suspendedUntil)).toLocaleString("es-ES", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+            const name = cleanText(data.targetUserName) ?? "El usuario";
+            const oldStatus = cleanText(data.oldStatus);
+            const newStatus = cleanText(data.newStatus);
+            const until = cleanText(data.suspendedUntil);
+            let text = `${name} pasó de ${USER_STATUS_LABELS[oldStatus ?? ""] ?? oldStatus ?? "su estado anterior"} a ${USER_STATUS_LABELS[newStatus ?? ""] ?? newStatus ?? "un nuevo estado"}`;
+            if (until && !Number.isNaN(Date.parse(until))) {
+                text += ` hasta el ${new Date(until).toLocaleString("es-ES", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
             }
             return text;
         }
-        case "API_ERROR":
-            return `Error ${metadata.statusCode} en ${metadata.method} ${metadata.route}${metadata.message ? `: ${metadata.message}` : ""}`;
-        case "RATE_LIMIT":
-            return `Límite excedido en ${metadata.method} ${metadata.route}`;
+        case "API_ERROR": {
+            const status = cleanText(data.statusCode) ?? "desconocido";
+            const method = cleanText(data.method);
+            const route = cleanText(data.route);
+            const message = cleanText(data.message);
+            return `Error ${status}${method || route ? ` en ${[method, route].filter(Boolean).join(" ")}` : ""}${message ? `: ${message}` : ""}`;
+        }
+        case "RATE_LIMIT": {
+            const method = cleanText(data.method);
+            const route = cleanText(data.route);
+            return `Límite excedido${method || route ? ` en ${[method, route].filter(Boolean).join(" ")}` : ""}`;
+        }
         case "SEND_FRIEND_REQUEST":
             return "Envió una solicitud de amistad";
         case "ACCEPT_FRIEND":
@@ -221,20 +263,30 @@ function formatLogMetadata(event: string, metadata: Record<string, unknown> | nu
             return "Bloqueó a un usuario";
         case "UNBLOCK_USER":
             return "Desbloqueó a un usuario";
-        case "CREATE_COMMENT":
-            return metadata.chapterName
-                ? `Comentó "${String(metadata.content).slice(0, 60)}" en el capítulo ${metadata.chapterName} de "${metadata.seriesName}"`
-                : `Comentó "${String(metadata.content).slice(0, 60)}" en "${metadata.seriesName}"`;
-        case "DELETE_COMMENT":
-            return metadata.chapterName
-                ? `Eliminó un comentario en el capítulo ${metadata.chapterName} de "${metadata.seriesName}"`
-                : `Eliminó un comentario en "${metadata.seriesName}"`;
-        case "REPORT_COMMENT":
-            return `Reportó un comentario: "${String(metadata.content).slice(0, 60)}" (${REPORT_REASON_LABELS[String(metadata.reason)] ?? metadata.reason})`;
+        case "CREATE_COMMENT": {
+            const content = (cleanText(data.content) ?? "un comentario").slice(0, 60);
+            const series = cleanText(data.seriesName) ?? "una serie";
+            const chapter = cleanText(data.chapterName);
+            return chapter
+                ? `Comentó "${content}" en el capítulo ${chapter} de "${series}"`
+                : `Comentó "${content}" en "${series}"`;
+        }
+        case "DELETE_COMMENT": {
+            const series = cleanText(data.seriesName) ?? "una serie";
+            const chapter = cleanText(data.chapterName);
+            return chapter
+                ? `Eliminó un comentario en el capítulo ${chapter} de "${series}"`
+                : `Eliminó un comentario en "${series}"`;
+        }
+        case "REPORT_COMMENT": {
+            const content = (cleanText(data.content) ?? "un comentario").slice(0, 60);
+            const reason = cleanText(data.reason);
+            return `Reportó un comentario: "${content}" (${REPORT_REASON_LABELS[reason ?? ""] ?? reason ?? "otro"})`;
+        }
         case "UPDATE_PROFILE":
-            return `Actualizó su perfil: ${metadata.field}`;
+            return `Actualizó su perfil: ${cleanText(data.field) ?? "datos de su cuenta"}`;
         default:
-            return JSON.stringify(metadata).slice(0, 60);
+            return JSON.stringify(data).slice(0, 60);
     }
 }
 
@@ -270,10 +322,10 @@ function UserRow({ user, isSelected, onClick }: { user: AdminUser; isSelected: b
                         <span className="text-sm font-medium truncate">{user.name} {user.lastname}</span>
                         <StatusText status={user.status} />
                     </div>
-                    <p className="text-xs text-muted-foreground/60 truncate">{user.email}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                 </div>
             </div>
-            <div className="flex items-center gap-3 mt-2.5 text-xs text-muted-foreground/50">
+            <div className="mt-2.5 flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                     <MessageSquare className="size-3" />
                     {user._count.comments}
@@ -326,8 +378,8 @@ function DetailPanel({ user, onRoleChange, onStatusChange, onMute, onUnmute, log
                         <h2 className="text-base font-semibold leading-snug">{user.name} {user.lastname}</h2>
                         <div className="flex items-center gap-2">
                             <StatusText status={user.status} />
-                            <span className="text-xs text-muted-foreground/50">·</span>
-                            <span className="text-xs text-muted-foreground/60">
+                            <span className="text-xs text-muted-foreground">·</span>
+                            <span className="text-xs text-muted-foreground">
                                 {user.role === "ADMIN" ? "Admin" : "Usuario"}
                             </span>
                         </div>
@@ -466,7 +518,7 @@ function DetailPanel({ user, onRoleChange, onStatusChange, onMute, onUnmute, log
                     <ScrollText className="size-4" />
                     Últimos eventos
                     {statusHistory && (statusHistory.suspensionCount > 0 || statusHistory.banCount > 0) && (
-                        <span className="text-muted-foreground/50 font-normal ml-auto">
+                        <span className="ml-auto font-normal text-muted-foreground">
                             {statusHistory.suspensionCount > 0 && `${statusHistory.suspensionCount} susp.`}
                             {statusHistory.suspensionCount > 0 && statusHistory.banCount > 0 && " · "}
                             {statusHistory.banCount > 0 && `${statusHistory.banCount} ban.`}
@@ -481,7 +533,7 @@ function DetailPanel({ user, onRoleChange, onStatusChange, onMute, onUnmute, log
                         ))}
                     </div>
                 ) : logs.length === 0 ? (
-                    <p className="text-xs text-muted-foreground/50 text-center py-6">Sin actividad registrada</p>
+                    <p className="py-6 text-center text-xs text-muted-foreground">Sin actividad registrada</p>
                 ) : (
                     <div className="space-y-1.5">
                         {logs.slice(0, 10).map((log) => (
@@ -491,12 +543,12 @@ function DetailPanel({ user, onRoleChange, onStatusChange, onMute, onUnmute, log
                                         {EVENT_LABELS[log.event] ?? log.event}
                                     </span>
                                     {log.metadata && (
-                                        <p className="text-xs text-muted-foreground/70 mt-1 truncate">
+                                        <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">
                                             {formatLogMetadata(log.event, log.metadata)}
                                         </p>
                                     )}
                                 </div>
-                                <time className="text-xs text-muted-foreground/50 shrink-0 pt-0.5">
+                                <time className="shrink-0 pt-0.5 text-xs text-muted-foreground">
                                     {formatRelative(log.createdAt)}
                                 </time>
                             </div>
@@ -566,8 +618,12 @@ export default function AdminUsers() {
     }, [fetchUsers]);
 
     useEffect(() => {
-        if (selectedId && !users.find((u) => u.id === selectedId)) {
-            setSelectedId(null);
+        if (users.length === 0) {
+            if (selectedId !== null) setSelectedId(null);
+            return;
+        }
+        if (!selectedId || !users.some((u) => u.id === selectedId)) {
+            setSelectedId(users[0].id);
         }
     }, [users, selectedId]);
 
@@ -799,8 +855,16 @@ export default function AdminUsers() {
                                     <DetailPanel user={selected} onRoleChange={handleRoleChange} onStatusChange={handleStatusChange} onMute={(id) => { setMuteDuration("permanent"); setMuteDialogUserId(id); }} onUnmute={handleUnmuteUser} logs={userLogs} logsLoading={userLogsLoading} statusHistory={statusHistory} />
                                 </div>
                             ) : (
-                                <div className="flex items-center justify-center h-full min-h-[200px]">
-                                    <p className="text-sm text-muted-foreground/50">Selecciona un usuario</p>
+                                <div className="flex h-full min-h-[280px] items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center">
+                                    <div className="max-w-xs space-y-2">
+                                        <div className="mx-auto flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                                            <Users className="size-5" aria-hidden="true" />
+                                        </div>
+                                        <p className="text-sm font-medium text-foreground">Elige un usuario para ver su ficha</p>
+                                        <p className="text-xs leading-relaxed text-muted-foreground">
+                                            Aquí verás su actividad, su rol y las opciones de moderación.
+                                        </p>
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -917,7 +981,7 @@ export default function AdminUsers() {
                 </DialogContent>
             </Dialog>
 
-            <Sheet open={sheetOpen} onOpenChange={(open) => { setSheetOpen(open); if (!open) setSelectedId(null); }}>
+            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
                 <SheetContent side="bottom" className="rounded-t-xl max-h-[80vh] flex flex-col gap-0 p-0">
                     <SheetHeader className="px-6 py-5 border-b border-border flex-row items-center gap-2">
                         <SheetClose className="shrink-0"><ArrowLeft className="size-5" /></SheetClose>
