@@ -1,4 +1,4 @@
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { config } from "../config/env.js";
 import logger from "../config/logger.js";
 import { ActivityLogService } from "../activityLog/activityLogService.js";
