@@ -141,15 +141,12 @@ async function processSeries(seriesData, providerId, tipo) {
 
     let resolved = await resolveCanonicalSeries(name, "olympus");
     if (!resolved) {
-        resolved = await resolveCanonicalSeries(name, "manhwaweb");
-    }
-    if (!resolved) {
         const normalized = normalizeSeriesName(name);
         const candidates = await prisma.series.findMany({
             where: {
                 providerSeries: {
                     some: {
-                        provider: { name: { in: ["olympus", "manhwaweb"] } },
+                        provider: { name: "olympus" },
                     },
                 },
             },

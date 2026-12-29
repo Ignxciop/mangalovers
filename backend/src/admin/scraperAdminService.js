@@ -4,15 +4,13 @@ import { prisma } from "../config/prisma.js";
 import { runAllScrapers, runSingleProvider, runPagesOnly, isRunning, stopScraper } from "../manga/scrapers/scraper.js";
 import { syncGenres } from "../manga/scrapers/syncGenres.js";
 import { processSeriesChapters as processOlympusChapters } from "../manga/scrapers/olympus/chapters_scraper.js";
-import { processSeriesChapters as processManhwawebChapters } from "../manga/scrapers/manhwaweb/chapters_scraper.js";
 import { processSeriesChapters as processLeermangaespChapters } from "../manga/scrapers/leermangaesp/chapters_scraper.js";
 import { processChapterPages as processOlympusPages, fetchOlympusChapterPages } from "../manga/scrapers/olympus/pages_scraper.js";
-import { processChapterPages as processManhwawebPages } from "../manga/scrapers/manhwaweb/pages_scraper.js";
 import { processChapterPages as processLeermangaespPages } from "../manga/scrapers/leermangaesp/pages_scraper.js";
 import logger from "../config/logger.js";
 import { normalizeCoverUrl } from "../manga/coverUrl.js";
 
-const ALL_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
+const ALL_PROVIDERS = ["olympus", "leermangaesp"];
 const BASE_URL = "https://mangalect.org";
 const CDN_URL = "https://images.mangalect.org/file/leermangaesp";
 
@@ -151,48 +149,7 @@ export class ScraperAdminService {
             await processOlympusPages(pc, ps.provider.id);
           }
           results.push({ provider: "olympus", status: "ok", chapters: olympusPending.length });
-        } else if (providerName === "manhwaweb") {
-          const { data: metadata } = await axios.get(
-            `https://manhwawebbackend-production.up.railway.app/manhwa/see/${ps.externalId}`,
-            { timeout: 30000 },
-          );
 
-          if (metadata) {
-            const genres =
-              metadata._categoris
-                ?.map((cat) => {
-                  if (typeof cat === "object") return Object.values(cat)[0];
-                  return null;
-                })
-                .filter(Boolean) ?? [];
-
-            await prisma.$transaction(async (tx) => {
-              await tx.series.update({
-                where: { id: seriesId },
-                data: {
-                  summary: metadata._sinopsis ?? undefined,
-                  metadataFetchedAt: new Date(),
-                },
-              });
-
-              if (genres.length) {
-                await syncGenres(seriesId, genres, tx);
-              }
-            });
-          }
-
-          await processManhwawebChapters(ps, ps.provider.id);
-          const manhwawebPending = await prisma.providerChapter.findMany({
-            where: {
-              providerId: ps.provider.id,
-              chapter: { seriesId, pagesScraped: false },
-            },
-            include: { chapter: true },
-          });
-          for (const pc of manhwawebPending) {
-            await processManhwawebPages(pc, ps.provider.id);
-          }
-          results.push({ provider: "manhwaweb", status: "ok", chapters: manhwawebPending.length });
         } else if (providerName === "leermangaesp") {
           const originalSlug = ps.url ?? ps.slug.replace("leermangaesp-", "");
           const { data: html } = await axios.get(
@@ -305,7 +262,7 @@ export class ScraperAdminService {
     const errors = [];
 
     // externalName solo aplica a Olympus (nombre del capítulo que su API
-    // espera en /api/capitulo). Para manhwaweb/leermangaesp queda null.
+    // espera en /api/capitulo). Para leermangaesp queda null.
     const processChapter = async (externalId, chapterData, processPages, externalName = null) => {
       try {
         const existingPc = await prisma.providerChapter.findUnique({
@@ -397,25 +354,7 @@ export class ScraperAdminService {
           }
           await sleep(300);
         }
-      } else if (providerName === "manhwaweb") {
-        const processPages = (pc) => processManhwawebPages(pc, provider.id);
 
-        const { data } = await axios.get(
-          `https://manhwawebbackend-production.up.railway.app/manhwa/see/${ps.externalId}`,
-          { timeout: 45000 },
-        );
-        const chapters = (data.chapters ?? []).slice().reverse();
-
-        for (const ch of chapters) {
-          const chapterExternalId = `${ps.externalId}-${ch.chapter}`;
-          const chapterName = String(ch.chapter);
-          const chapterNumber = parseFloat(chapterName);
-          await processChapter(chapterExternalId, {
-            name: chapterName,
-            number: isNaN(chapterNumber) ? null : chapterNumber,
-            publishedAt: ch.create ? new Date(ch.create) : new Date(),
-          }, processPages);
-        }
       } else if (providerName === "leermangaesp") {
         const processPages = (pc) => processLeermangaespPages(pc, provider.id);
         const originalSlug = ps.url;
@@ -532,12 +471,7 @@ export class ScraperAdminService {
       }
       const chapterSegment = pc.externalName ?? chapter.name;
       pages = await fetchOlympusChapterPages(ps.slug, chapterSegment);
-    } else if (providerName === "manhwaweb") {
-      const { data } = await axios.get(
-        `https://manhwawebbackend-production.up.railway.app/chapters/see/${pc.externalId}`,
-        { timeout: 30000 },
-      );
-      pages = (data.chapter?.img ?? []).filter((url) => url?.trim());
+
     } else if (providerName === "leermangaesp") {
       const ps = await prisma.providerSeries.findFirst({
         where: { providerId: pc.providerId, seriesId: chapter.seriesId },

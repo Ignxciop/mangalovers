@@ -1,9 +1,7 @@
 import { prisma } from "../../config/prisma.js";
 import { runOlympus } from "./olympus/olympus.js";
-import { runManhwaweb } from "./manhwaweb/manhwaweb.js";
 import { runLeermangaesp } from "./leermangaesp/leermangaesp.js";
 import { scrapePages as olympusScrapePages } from "./olympus/pages_scraper.js";
-import { scrapePages as manhwawebScrapePages } from "./manhwaweb/pages_scraper.js";
 import { scrapePages as leermangaespScrapePages } from "./leermangaesp/pages_scraper.js";
 import { getAbortSignal, abortScraper, resetAbortSignal } from "./scraperAbort.js";
 import { emitAdminEvent } from "../../socket/adminEmitter.js";
@@ -11,17 +9,15 @@ import logger from "../../config/logger.js";
 
 const PROVIDER_RUNNERS = {
   olympus: runOlympus,
-  manhwaweb: runManhwaweb,
   leermangaesp: runLeermangaesp,
 };
 
 const PAGES_ONLY_RUNNERS = {
   olympus: olympusScrapePages,
-  manhwaweb: manhwawebScrapePages,
   leermangaesp: leermangaespScrapePages,
 };
 
-const ACTIVE_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
+const ACTIVE_PROVIDERS = ["olympus", "leermangaesp"];
 
 const _runningProviders = new Set();
 

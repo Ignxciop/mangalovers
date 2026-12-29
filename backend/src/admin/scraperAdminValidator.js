@@ -1,6 +1,6 @@
 import { body, param } from "express-validator";
 
-const VALID_PROVIDERS = ["olympus", "manhwaweb", "leermangaesp"];
+const VALID_PROVIDERS = ["olympus", "leermangaesp"];
 
 export const updateConfigValidator = [
   body("autoEnabled")

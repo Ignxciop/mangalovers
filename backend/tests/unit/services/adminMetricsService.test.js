@@ -76,12 +76,11 @@ describe("AdminMetricsService.getScraperMetrics", () => {
 
     const result = await AdminMetricsService.getScraperMetrics();
 
-    expect(result.providers).toHaveLength(3);
+    expect(result.providers).toHaveLength(2);
     expect(result.providers[0].name).toBe("olympus");
     expect(result.providers[0].weekRuns).toBe(7);
     expect(result.providers[0].weekChaptersCreated).toBe(150);
-    expect(result.providers[1].name).toBe("manhwaweb");
-    expect(result.providers[2].name).toBe("leermangaesp");
+    expect(result.providers[1].name).toBe("leermangaesp");
   });
 
   it("filtra providers inactivos (ej: zonatmo)", async () => {
