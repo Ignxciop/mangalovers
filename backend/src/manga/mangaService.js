@@ -484,30 +484,23 @@ export async function getChapterPages(slug, chapterId, _userId = null) {
 
   if (!chapter) throw new NotFoundError("Capítulo no encontrado");
 
-  if (chapter.pages.length > 0 && cluster) {
-    const primaryOk = await probeFirstPage(chapter.pages[0].url);
-    if (!primaryOk) {
-      const fallbackChapter = await findFallbackChapter(
-        searchIds,
-        chapter.seriesId,
-        chapter.number,
-      );
-      if (fallbackChapter) {
-        chapter.pages = fallbackChapter.pages;
-        chapter.series = {
-          id: fallbackChapter.seriesId,
-          name: chapter.series.name,
-          slug: chapter.series.slug,
-        };
-      }
-    }
-  } else if (cluster) {
-    const fallbackChapter = await findFallbackChapter(
+  // Sin miembros de respaldo no hay nada que sondear ni consultar. Antes se
+  // hacía un HEAD externo y dos búsquedas extra en cada apertura de capítulo,
+  // incluso para series sin cluster real.
+  const hasFallbacks = Boolean(cluster && cluster.fallbacks.length > 0);
+  let fallbackChapter = null;
+
+  if (hasFallbacks) {
+    const primaryOk = chapter.pages.length === 0
+      ? false
+      : await probeFirstPage(chapter.pages[0].url);
+    fallbackChapter = await findFallbackChapter(
       searchIds,
       chapter.seriesId,
       chapter.number,
     );
-    if (fallbackChapter) {
+
+    if (fallbackChapter && (chapter.pages.length === 0 || !primaryOk)) {
       chapter.pages = fallbackChapter.pages;
       chapter.series = {
         id: fallbackChapter.seriesId,
@@ -518,15 +511,8 @@ export async function getChapterPages(slug, chapterId, _userId = null) {
   }
 
   let fallbackPages = null;
-  if (chapter.pages.length > 0 && cluster) {
-    const fallbackChapter = await findFallbackChapter(
-      searchIds,
-      chapter.seriesId,
-      chapter.number,
-    );
-    if (fallbackChapter && fallbackChapter.pages.length > 0) {
-      fallbackPages = fallbackChapter.pages.map((p) => ({ id: p.id, url: p.url }));
-    }
+  if (fallbackChapter && fallbackChapter.pages.length > 0) {
+    fallbackPages = fallbackChapter.pages.map((p) => ({ id: p.id, url: p.url }));
   }
 
   const [prev, next] = await Promise.all([

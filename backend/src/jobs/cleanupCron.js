@@ -3,7 +3,9 @@ import { prisma } from "../config/prisma.js";
 import logger from "../config/logger.js";
 
 export function initCleanupCron() {
-  cron.schedule("5 * * * *", async () => {
+  // Una vez al día (03:15 UTC) basta para tokens expirados y retención de 90 días.
+  // Antes se ejecutaba cada hora y barría ambas tablas sin necesidad.
+  cron.schedule("15 3 * * *", async () => {
     logger.info("Cleanup cron: eliminando refresh tokens expirados y activity logs viejos...");
 
     try {
@@ -28,7 +30,7 @@ export function initCleanupCron() {
     } catch (error) {
       logger.error({ err: error }, "Error en cleanup cron (activity logs)");
     }
-  });
+  }, { timezone: "UTC", noOverlap: true });
 
-  logger.info("Cleanup cron inicializado (cada 1 hora, minuto 5)");
+  logger.info("Cleanup cron inicializado (diario, 03:15 UTC)");
 }
