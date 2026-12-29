@@ -36,7 +36,7 @@ Cualquier persona interesada en leer manga, manhwa o manhua en español que quie
 | Capa                | Tecnología                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------ |
 | **Frontend**        | React 19, TypeScript 5.9, Vite 7, Tailwind CSS 4, shadcn/ui, Zustand, React Router 7 |
-| **Backend**         | Node.js 20, Express 5, JavaScript (ESM)                                              |
+| **Backend**         | Node.js 24, Express 5, JavaScript (ESM)                                              |
 | **Base de datos**   | PostgreSQL con Prisma ORM 6                                                          |
 | **Autenticación**   | JWT con refresh token rotation (bcryptjs + jsonwebtoken)                             |
 | **Notificaciones**  | Web Push API con VAPID                                                               |
@@ -159,7 +159,7 @@ Cualquier persona interesada en leer manga, manhwa o manhua en español que quie
 ### Ejecutar localmente
 
 ```bash
-# Requisitos: Node.js 20, pnpm, PostgreSQL en ejecución
+# Requisitos: Node.js 24, pnpm, PostgreSQL en ejecución
 
 # Backend
 cd backend
