@@ -65,31 +65,75 @@ function SectionHeader({ icon: Icon, title, color = "brand" }: { icon: React.Ele
     );
 }
 
-function BarChart({ data, getLabel, getValue, accent = "brand" }: {
+const PROVIDER_CODES: Record<string, string> = {
+    olympus: "OLY",
+    leermangaesp: "LME",
+    manhwaweb: "MHW",
+    inmanga: "INM",
+};
+
+function providerCode(name: string) {
+    const normalized = name.trim().toLowerCase();
+    return PROVIDER_CODES[normalized] ?? normalized.slice(0, 3).toUpperCase();
+}
+
+function ProviderLegend({ runs }: { runs: { provider: string }[] }) {
+    const providers = [...new Set(runs.map((r) => r.provider))];
+    if (providers.length === 0) return null;
+    return (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+            {providers.map((provider) => (
+                <span key={provider} className="inline-flex items-center gap-1.5">
+                    <span className="font-semibold text-foreground">{providerCode(provider)}</span>
+                    {provider}
+                </span>
+            ))}
+        </div>
+    );
+}
+
+function BarChart({ data, getLabel, getValue, getShortLabel, accent = "brand", ariaLabel = "Gráfico de barras" }: {
     data: unknown[];
     getLabel: (d: unknown) => string;
     getValue: (d: unknown) => number;
+    getShortLabel?: (d: unknown) => string;
     accent?: string;
+    ariaLabel?: string;
 }) {
     const max = Math.max(...data.map(getValue), 1);
     const accentGrad = accent === "brand" ? "from-brand to-brand-cyan" : "from-sky-500 to-brand-cyan";
+    const maxBarHeight = 78;
 
     return (
-        <div className="flex items-end gap-1.5 h-28">
+        <div className="flex h-[118px] items-end gap-1 sm:gap-1.5" role="img" aria-label={ariaLabel}>
             {data.map((d, i) => {
                 const val = getValue(d);
                 const label = getLabel(d);
+                const shortLabel = getShortLabel ? getShortLabel(d) : label;
+                const barHeight = val > 0 ? Math.max((val / max) * maxBarHeight, 4) : 2;
                 return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                        <span className="text-[10px] text-muted-foreground font-medium">{val > 0 ? val : ""}</span>
-                        <div className="w-full relative flex items-end" style={{ height: "80px" }}>
+                    <div
+                        key={i}
+                        className="group flex min-w-0 flex-1 flex-col items-center gap-1.5"
+                        title={`${label}: ${val}`}
+                    >
+                        <div className="flex h-[92px] w-full items-end justify-center">
                             <div
-                                className={cn("w-full rounded-t-sm transition-all duration-500 bg-gradient-to-t", accentGrad)}
-                                style={{ height: `${(val / max) * 80}px`, minHeight: val > 0 ? "3px" : "0" }}
-                            />
+                                className={cn(
+                                    "relative w-full max-w-6 rounded-t-md transition-all duration-500",
+                                    val > 0 ? cn("bg-gradient-to-t", accentGrad) : "bg-muted",
+                                )}
+                                style={{ height: `${barHeight}px` }}
+                            >
+                                {val > 0 && (
+                                    <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs font-semibold tabular-nums text-muted-foreground">
+                                        {val}
+                                    </span>
+                                )}
+                            </div>
                         </div>
-                        <span className="text-[10px] text-muted-foreground truncate w-full text-center">
-                            {label}
+                        <span className="w-full truncate text-center text-xs text-muted-foreground">
+                            {shortLabel}
                         </span>
                     </div>
                 );
@@ -187,26 +231,43 @@ function ScraperTab({ data }: { data: ScraperMetricsData }) {
                 {data.recentRuns.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-8">Sin ejecuciones registradas</p>
                 ) : (
-                    <div className="space-y-2 max-h-80 overflow-y-auto pr-3">
+                    <div className="space-y-1 max-h-80 overflow-y-auto pr-2 sm:pr-3">
+                        <div className="hidden items-center justify-between gap-4 px-1 pb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:flex">
+                            <span>Proveedor y fecha</span>
+                            <div className="grid w-[192px] shrink-0 grid-cols-[72px_56px_48px] gap-2 text-right">
+                                <span>Series</span>
+                                <span>Caps</span>
+                                <span>Errores</span>
+                            </div>
+                        </div>
                         {data.recentRuns.map((run) => (
-                            <div key={run.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                                <div className="flex items-center gap-2.5">
+                            <div
+                                key={run.id}
+                                className="flex flex-col gap-1.5 border-b border-border py-2.5 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            >
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                                     {run.status === "success" ? (
-                                        <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
+                                        <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
                                     ) : run.status === "failed" ? (
-                                        <XCircle className="size-4 text-rose-500 shrink-0" />
+                                        <XCircle className="size-4 shrink-0 text-rose-500" />
                                     ) : (
-                                        <Clock className="size-4 text-amber-500 shrink-0" />
+                                        <Clock className="size-4 shrink-0 text-amber-500" />
                                     )}
-                                    <span className="text-sm capitalize font-medium">{run.provider}</span>
-                                    <span className="text-xs text-muted-foreground">
+                                    <span className="text-sm font-medium capitalize">{run.provider}</span>
+                                    <span className="text-xs text-muted-foreground tabular-nums">
                                         {new Date(run.startedAt).toLocaleDateString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                                    {run.seriesProcessed > 0 && <span>{run.seriesProcessed} series</span>}
-                                    {run.chaptersCreated > 0 && <span>{run.chaptersCreated} caps</span>}
-                                    {run.errors > 0 && <span className="text-rose-500">{run.errors} err</span>}
+                                <div className="grid w-[192px] shrink-0 grid-cols-[72px_56px_48px] gap-2 text-right text-xs tabular-nums text-muted-foreground sm:text-xs">
+                                    <span className="whitespace-nowrap">
+                                        {run.seriesProcessed > 0 ? `${run.seriesProcessed} series` : ""}
+                                    </span>
+                                    <span className="whitespace-nowrap">
+                                        {run.chaptersCreated > 0 ? `${run.chaptersCreated} caps` : ""}
+                                    </span>
+                                    <span className={cn("whitespace-nowrap", run.errors > 0 && "font-medium text-rose-500")}>
+                                        {run.errors > 0 ? `${run.errors} err` : ""}
+                                    </span>
                                 </div>
                             </div>
                         ))}
@@ -214,31 +275,41 @@ function ScraperTab({ data }: { data: ScraperMetricsData }) {
                 )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-border bg-card p-4 overflow-hidden">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="min-w-0 rounded-xl border border-border bg-card p-4">
                     <SectionHeader icon={TrendingUp} title="Capítulos por ejecución (últimas 15)" color="sky" />
                     {data.recentRuns.slice(0, 15).reverse().length === 0 ? (
                         <p className="text-xs text-muted-foreground text-center py-8">Sin datos</p>
                     ) : (
-                        <BarChart
-                            data={data.recentRuns.slice(0, 15).reverse()}
-                            getLabel={(d: unknown) => (d as { provider: string }).provider}
-                            getValue={(d: unknown) => (d as { chaptersCreated: number }).chaptersCreated}
-                            accent="sky"
-                        />
+                        <>
+                            <BarChart
+                                data={data.recentRuns.slice(0, 15).reverse()}
+                                getLabel={(d: unknown) => (d as { provider: string }).provider}
+                                getShortLabel={(d: unknown) => providerCode((d as { provider: string }).provider)}
+                                getValue={(d: unknown) => (d as { chaptersCreated: number }).chaptersCreated}
+                                accent="sky"
+                                ariaLabel="Capítulos creados por ejecución"
+                            />
+                            <ProviderLegend runs={data.recentRuns.slice(0, 15).reverse()} />
+                        </>
                     )}
                 </div>
-                <div className="rounded-xl border border-border bg-card p-4 overflow-hidden">
+                <div className="min-w-0 rounded-xl border border-border bg-card p-4">
                     <SectionHeader icon={AlertCircle} title="Errores por ejecución (últimas 15)" color="amber" />
                     {data.recentRuns.slice(0, 15).reverse().length === 0 ? (
                         <p className="text-xs text-muted-foreground text-center py-8">Sin datos</p>
                     ) : (
-                        <BarChart
-                            data={data.recentRuns.slice(0, 15).reverse()}
-                            getLabel={(d: unknown) => (d as { provider: string }).provider}
-                            getValue={(d: unknown) => (d as { errors: number }).errors}
-                            accent="amber"
-                        />
+                        <>
+                            <BarChart
+                                data={data.recentRuns.slice(0, 15).reverse()}
+                                getLabel={(d: unknown) => (d as { provider: string }).provider}
+                                getShortLabel={(d: unknown) => providerCode((d as { provider: string }).provider)}
+                                getValue={(d: unknown) => (d as { errors: number }).errors}
+                                accent="amber"
+                                ariaLabel="Errores por ejecución"
+                            />
+                            <ProviderLegend runs={data.recentRuns.slice(0, 15).reverse()} />
+                        </>
                     )}
                 </div>
             </div>
@@ -292,7 +363,7 @@ function UserTab({ data }: { data: UserMetricsData }) {
                             <div key={r.userId} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <span className="text-xs font-bold text-muted-foreground w-5 shrink-0">{i + 1}</span>
-                                    <div className="size-7 rounded-full bg-muted-foreground/10 flex items-center justify-center shrink-0 text-[10px] font-bold text-muted-foreground">
+                                    <div className="size-7 rounded-full bg-muted-foreground/10 flex items-center justify-center shrink-0 text-xs font-bold text-muted-foreground">
                                         {r.name[0]?.toUpperCase() ?? "?"}
                                     </div>
                                     <span className="text-sm font-medium truncate">{r.name}</span>
@@ -487,7 +558,7 @@ function ErrorRow({ err }: { err: RecentError }) {
                 </div>
             </div>
             {expanded && (
-                <pre className="mt-2 p-2 bg-muted/50 rounded-md text-[11px] leading-relaxed font-mono text-muted-foreground overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
+                <pre className="mt-2 p-2 bg-muted/50 rounded-md text-xs leading-relaxed font-mono text-muted-foreground overflow-x-auto whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
                     {JSON.stringify({ user: err.user, ...meta, createdAt: err.createdAt }, null, 2)}
                 </pre>
             )}
