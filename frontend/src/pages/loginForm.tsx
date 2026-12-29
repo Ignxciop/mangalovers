@@ -121,7 +121,7 @@ export function Login({ className, ...props }: React.ComponentProps<"div">) {
 
     return (
         <>
-            <SEO title="Iniciar Sesión" description="Accede a tu cuenta de Mangalovers para gestionar tus favoritos y seguir tu progreso de lectura." noIndex />
+            <SEO title="Iniciar sesión" description="Accede a tu cuenta de Mangalovers para gestionar tus favoritos y seguir tu progreso de lectura." noIndex />
             <div className={cn("flex flex-col gap-6", className)} {...props}>
             <div className="text-center">
                 <a
@@ -181,7 +181,7 @@ export function Login({ className, ...props }: React.ComponentProps<"div">) {
                                 <Button type="submit" disabled={isLoading}>
                                     {isLoading
                                         ? "Iniciando sesión…"
-                                        : "Iniciar Sesión"}
+                                        : "Iniciar sesión"}
                                 </Button>
                             </Field>
                             {clientId && (
@@ -206,7 +206,7 @@ export function Login({ className, ...props }: React.ComponentProps<"div">) {
                             )}
                             <FieldDescription className="text-center">
                                 ¿No tienes una cuenta?{" "}
-                                <a href="/registro">Registrate</a>
+                                <a href="/registro">Regístrate</a>
                             </FieldDescription>
                         </FieldGroup>
                     </form>

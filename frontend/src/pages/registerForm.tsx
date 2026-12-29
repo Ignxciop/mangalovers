@@ -212,7 +212,7 @@ export function Register({ className, ...props }: React.ComponentProps<"div">) {
 
     return (
         <>
-            <SEO title="Crear Cuenta" description="Regístrate en Mangalovers y lleva el control de tus lecturas de manga y manhwa. Guarda tus favoritos y sigue tu progreso." noIndex />
+            <SEO title="Crear cuenta" description="Regístrate en Mangalovers y lleva el control de tus lecturas de manga y manhwa. Guarda tus favoritos y sigue tu progreso." noIndex />
             <div className={cn("flex flex-col gap-6", className)} {...props}>
             <Card className="overflow-hidden p-0 border-brand/20 dark:border-brand/10 shadow-[0_0_30px_-10px] shadow-brand/20 dark:shadow-brand/10">
                 <CardContent className="grid p-0 md:grid-cols-2">
@@ -388,12 +388,12 @@ export function Register({ className, ...props }: React.ComponentProps<"div">) {
                                 <Button type="submit" disabled={isLoading}>
                                     {isLoading
                                         ? "Creando cuenta…"
-                                        : "Crear Cuenta"}
+                                        : "Crear cuenta"}
                                 </Button>
                             </Field>
                             <FieldDescription className="text-center">
                                 ¿Ya tienes una cuenta?{" "}
-                                <a href="/login">Inicia sesión</a>
+                                <a href="/login">Iniciar sesión</a>
                             </FieldDescription>
                         </FieldGroup>
                     </form>

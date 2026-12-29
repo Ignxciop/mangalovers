@@ -143,6 +143,8 @@ const ChapterRow = memo(function ChapterRow({
         year: "numeric",
     });
     const navigate = useNavigate();
+    const chapterLabel = chapter.name?.trim();
+    const showChapterLabel = !!chapterLabel && chapterLabel !== String(chapter.chapterNumber);
 
     const handleToggle = useCallback(
         (e: React.MouseEvent) => {
@@ -172,11 +174,18 @@ const ChapterRow = memo(function ChapterRow({
                     {chapter.chapterNumber}
                 </span>
                 <button
+                    type="button"
                     onClick={handleToggle}
                     className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
                     title={
                         isRead ? "Marcar como no leído" : "Marcar como leído"
                     }
+                    aria-label={
+                        isRead
+                            ? `Marcar capítulo ${chapter.chapterNumber} como no leído`
+                            : `Marcar capítulo ${chapter.chapterNumber} como leído`
+                    }
+                    aria-pressed={isRead}
                 >
                     {isRead ? (
                         <Eye className="h-5 w-5" />
@@ -184,9 +193,11 @@ const ChapterRow = memo(function ChapterRow({
                         <EyeOff className="h-5 w-5" />
                     )}
                 </button>
-                <span className="text-base text-foreground/90 truncate group-hover:text-foreground transition-colors">
-                    {chapter.name}
-                </span>
+                {showChapterLabel && (
+                    <span className="text-base text-foreground/90 truncate group-hover:text-foreground transition-colors">
+                        {chapterLabel}
+                    </span>
+                )}
                 {friends.length > 0 && (
                     <span className="flex -space-x-2 shrink-0" title={friends.map((f) => `${f.name} ${f.lastname}`).join(", ")}>
                         {friends.slice(0, 3).map((f) => (
@@ -596,40 +607,46 @@ export default function MangaDetail() {
                                             </Button>
 
                                             {favStatus && (
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="text-xs"
-                                                        >
-                                                            {favStatus}
-                                                            <ChevronDown className="ml-2 h-3 w-3 opacity-70" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            onClick={async () => {
-                                                                if (await saveFav("Siguiendo")) {
-                                                                    toast.success("Marcado como Siguiendo");
-                                                                }
-                                                            }}
-                                                            className="cursor-pointer"
-                                                        >
-                                                            Siguiendo
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={async () => {
-                                                                if (await saveFav("Terminado")) {
-                                                                    toast.success("Marcado como Terminado");
-                                                                }
-                                                            }}
-                                                            className="cursor-pointer"
-                                                        >
-                                                            Terminado
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="text-xs font-medium text-muted-foreground">
+                                                        Estado de lectura:
+                                                    </span>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="text-xs"
+                                                                aria-label={`Estado de lectura: ${favStatus}. Cambiar estado`}
+                                                            >
+                                                                {favStatus}
+                                                                <ChevronDown className="ml-2 h-3 w-3 opacity-70" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="start">
+                                                            <DropdownMenuItem
+                                                                onClick={async () => {
+                                                                    if (await saveFav("Siguiendo")) {
+                                                                        toast.success("Marcado como Siguiendo");
+                                                                    }
+                                                                }}
+                                                                className="cursor-pointer"
+                                                            >
+                                                                Siguiendo
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                onClick={async () => {
+                                                                    if (await saveFav("Terminado")) {
+                                                                        toast.success("Marcado como Terminado");
+                                                                    }
+                                                                }}
+                                                                className="cursor-pointer"
+                                                            >
+                                                                Terminado
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
                                             )}
                                         </>
                                     )}

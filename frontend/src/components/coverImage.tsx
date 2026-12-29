@@ -41,7 +41,7 @@ type LoadState = {
     key: string;
     sourceIndex: number;
     attempt: number;
-    status: "loading" | "loaded" | "error";
+    status: "loading" | "loaded" | "error" | "retrying";
 };
 
 function initialState(key: string, hasSources: boolean): LoadState {
@@ -92,13 +92,15 @@ export function CoverImage({
             if (base.status !== "loading") return base;
             if (base.attempt < MAX_RETRIES) {
                 const delay = RETRY_DELAYS[Math.min(base.attempt, RETRY_DELAYS.length - 1)];
+                // Hide the broken image while waiting so its alt text and broken icon
+                // never show up in the card; the skeleton returns until the retry fires.
                 retryTimerRef.current = setTimeout(() => {
                     setState((p) => {
                         const b = p.key === sourcesKey ? p : initialState(sourcesKey, sources.length > 0);
                         return { ...b, attempt: b.attempt + 1, status: "loading" };
                     });
                 }, delay);
-                return base;
+                return { ...base, status: "retrying" as const };
             }
             if (base.sourceIndex < sources.length - 1) {
                 return { ...base, sourceIndex: base.sourceIndex + 1, attempt: 0, status: "loading" };
@@ -142,7 +144,7 @@ export function CoverImage({
     return (
         <>
             <div className="absolute inset-0 pointer-events-none">
-                {current.status !== "loaded" && current.status !== "error" && (
+                {(current.status === "loading" || current.status === "retrying") && (
                     <div className="absolute inset-0 bg-muted animate-pulse" aria-hidden="true" />
                 )}
 
@@ -152,7 +154,7 @@ export function CoverImage({
                     </div>
                 )}
 
-                {resolvedSrc && current.status !== "error" ? (
+                {resolvedSrc && current.status !== "error" && current.status !== "retrying" ? (
                     <img
                         key={resolvedSrc}
                         src={resolvedSrc}

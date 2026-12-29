@@ -104,7 +104,7 @@ describe("Login page", () => {
 
     it("renderiza el enlace de registro", () => {
         renderLogin();
-        expect(screen.getByText("Registrate")).toBeInTheDocument();
+        expect(screen.getByText("Regístrate")).toBeInTheDocument();
     });
 
     it("muestra error cuando está presente", () => {

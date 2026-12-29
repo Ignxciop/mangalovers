@@ -131,7 +131,7 @@ function SeriesCard({
                 <BookOpen className="size-3 shrink-0" />
                 Cap. {theirChapter}
                 {avail && avail !== theirChapter && (
-                  <span className="text-white/40">/ {avail}</span>
+                  <span className="text-white/70">/ {avail}</span>
                 )}
               </p>
             )}
