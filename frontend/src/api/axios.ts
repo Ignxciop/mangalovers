@@ -120,13 +120,13 @@ api.interceptors.response.use(
             processQueue(null, newAccessToken);
             originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             return api(originalRequest);
-        } catch {
-            processQueue(null, null);
+        } catch (refreshError) {
+            processQueue(refreshError, null);
             useAuthStore.getState().logout();
             toast.error("Sesión expirada", {
                 description: "Tu sesión expiró. Inicia sesión de nuevo.",
             });
-            return Promise.reject(error);
+            return Promise.reject(refreshError);
         } finally {
             isRefreshing = false;
         }

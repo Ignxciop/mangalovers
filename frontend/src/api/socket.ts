@@ -21,7 +21,12 @@ export function getSocket(): Socket | null {
 }
 
 export function connectSocket(token: string | null): Socket {
-  if (socket?.connected) return socket;
+  if (socket) {
+    // Reutilizar la instancia evita dejar sockets y timers de reconexión huérfanos.
+    socket.auth = { token };
+    if (!socket.connected && !socket.active) socket.connect();
+    return socket;
+  }
 
   socket = io(SOCKET_URL, {
     path: "/api/socket.io",
