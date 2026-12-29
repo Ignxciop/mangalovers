@@ -16,26 +16,37 @@ export async function handleGetReadChapters(req, res, next) {
   }
 }
 
+function logMarkRead(req, result) {
+  const newChapters = result.newChapters ?? [];
+  if (newChapters.length === 0) return;
+
+  // Un solo registro por acción: antes "marcar hasta" insertaba un activity log
+  // por cada capítulo nuevo, lo que multiplicaba escrituras y CPU.
+  const first = newChapters[0];
+  void ActivityLogService.logEvent(
+    req.user.userId,
+    "MARK_READ",
+    {
+      chapterId: first.id,
+      chapterName: first.name,
+      seriesId: result.seriesId,
+      seriesName: result.seriesName,
+      chaptersMarked: newChapters.length,
+    },
+    req.ip,
+    req.headers["user-agent"],
+  ).catch((err) => {
+    logger.warn({ err, userId: req.user.userId, event: "MARK_READ" }, "ActivityLog error");
+  });
+}
+
 export async function handleToggleChapterRead(req, res, next) {
   try {
     const userId = req.user.userId;
     const chapterId = Number(req.params.chapterId);
     const result = await toggleChapterRead(userId, chapterId);
     res.json(result);
-
-    if (result.newChapters && result.newChapters.length > 0) {
-      for (const ch of result.newChapters) {
-        try {
-          await ActivityLogService.logEvent(
-            userId, "MARK_READ",
-            { chapterId: ch.id, chapterName: ch.name, seriesId: result.seriesId, seriesName: result.seriesName },
-            req.ip, req.headers["user-agent"],
-          );
-        } catch (err) {
-          logger.warn({ err, userId, event: "MARK_READ" }, "ActivityLog error");
-        }
-      }
-    }
+    logMarkRead(req, result);
   } catch (error) {
     next(error);
   }
@@ -46,20 +57,7 @@ export async function handleMarkChaptersUntil(req, res, next) {
     const { chapterId } = req.params;
     const result = await markChaptersUntil(req.user.userId, chapterId);
     res.json(result);
-
-    if (result.newChapters && result.newChapters.length > 0) {
-      for (const ch of result.newChapters) {
-        try {
-          await ActivityLogService.logEvent(
-            req.user.userId, "MARK_READ",
-            { chapterId: ch.id, chapterName: ch.name, seriesId: result.seriesId, seriesName: result.seriesName },
-            req.ip, req.headers["user-agent"],
-          );
-        } catch (err) {
-          logger.warn({ err, userId: req.user.userId, event: "MARK_READ" }, "ActivityLog error");
-        }
-      }
-    }
+    logMarkRead(req, result);
   } catch (error) {
     next(error);
   }
