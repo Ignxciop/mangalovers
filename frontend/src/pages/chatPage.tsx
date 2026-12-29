@@ -120,7 +120,7 @@ function FriendRow({ friend, online }: { friend: Friend; online: boolean }) {
                     {friend.name} {friend.lastname}
                 </span>
                 {friend.alias ? (
-                    <span className="text-xs text-muted-foreground/70 truncate">
+                    <span className="text-xs text-muted-foreground truncate">
                         @{friend.alias}
                     </span>
                 ) : null}
@@ -167,7 +167,7 @@ function FriendsOnlinePanel() {
                     Mis amigos
                 </h2>
                 {!loading && friends.length > 0 && (
-                    <span className="ml-auto text-xs text-muted-foreground/70 tabular-nums shrink-0">
+                    <span className="ml-auto text-xs font-medium text-muted-foreground tabular-nums shrink-0">
                         {online.length}/{friends.length} en línea
                     </span>
                 )}
@@ -208,7 +208,7 @@ function FriendsOnlinePanel() {
 
                         {offline.length > 0 && (
                             <>
-                                <p className="px-2 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60">
+                                <p className="px-2 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                                     Desconectados
                                 </p>
                                 {visibleOffline.map((f) => (
@@ -669,7 +669,7 @@ export default function ChatPage() {
                                                     <span className="text-xs font-semibold text-foreground truncate">
                                                         {mine ? "Tú" : (message.user?.alias ?? "Usuario")}
                                                     </span>
-                                                    <span className="text-[10px] text-muted-foreground/50 shrink-0">
+                                                    <span className="text-[11px] text-muted-foreground shrink-0">
                                                         {timeAgo(message.createdAt)}
                                                     </span>
                                                     {!mine && !deleted && (
@@ -768,7 +768,7 @@ export default function ChatPage() {
                                                     )}
                                                 </div>
                                                 {deleted && (
-                                                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground/60 px-1">
+                                                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground px-1">
                                                         <ShieldCheck className="size-3" />
                                                         Moderación
                                                     </span>

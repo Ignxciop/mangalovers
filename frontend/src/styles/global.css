@@ -103,7 +103,7 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.18 0.03 270);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.62 0.25 250);
+    --primary: oklch(0.55 0.23 255);
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.22 0.03 270);
     --secondary-foreground: oklch(0.985 0 0);
@@ -114,8 +114,8 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 8%);
     --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.62 0.25 250);
-    --chart-1: oklch(0.62 0.25 250);
+    --ring: oklch(0.55 0.23 255);
+    --chart-1: oklch(0.55 0.23 255);
     --chart-2: oklch(0.7 0.2 200);
     --chart-3: oklch(0.75 0.2 85);
     --chart-4: oklch(0.65 0.2 150);
@@ -127,12 +127,12 @@
     --brand-purple: oklch(0.7 0.2 300);
     --sidebar: oklch(0.15 0.03 270);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.62 0.25 250);
+    --sidebar-primary: oklch(0.55 0.23 255);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.2 0.03 270);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.62 0.25 250);
+    --sidebar-ring: oklch(0.55 0.23 255);
 }
 
 @utility tabular-nums {

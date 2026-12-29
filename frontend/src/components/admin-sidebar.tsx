@@ -6,12 +6,12 @@ import {
     SidebarGroup,
     SidebarHeader,
     SidebarMenu,
-    SidebarMenuButton,
     SidebarMenuItem,
     SidebarGroupLabel,
     SidebarGroupContent,
     useSidebar,
 } from "@/components/ui/sidebar";
+import { SidebarNavItem } from "@/components/sidebar-nav-item";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
     DropdownMenu,
@@ -29,7 +29,6 @@ import {
     BarChart3,
     ScrollText,
     Shield,
-    ChevronRight,
     UserRound,
     EllipsisVertical,
     Moon,
@@ -41,60 +40,12 @@ import {
     Flag,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useLocation, Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { useTheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import { getPendingReportCount, getPendingChatReportCount } from "@/api/admin";
 import { getAllSuggestions } from "@/api/suggestions";
-
-function NavItem({
-    href,
-    icon: Icon,
-    label,
-}: {
-    href: string;
-    icon: React.ElementType;
-    label: string;
-}) {
-    const { state, isMobile, setOpenMobile } = useSidebar();
-    const collapsed = !isMobile && state === "collapsed";
-    const location = useLocation();
-    const isActive = location.pathname === href;
-
-    const handleClick = () => {
-        if (isMobile) {
-            setOpenMobile(false);
-        }
-    };
-
-    return (
-        <Link
-            to={href}
-            onClick={handleClick}
-            className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group relative",
-                isActive
-                    ? "bg-gradient-to-r from-amber-500/90 to-amber-500 text-white shadow-sm shadow-amber-500/20"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
-                collapsed && "justify-center px-2",
-            )}
-            title={collapsed ? label : undefined}
-        >
-            {!collapsed && isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-white/70" />
-            )}
-            <Icon className={cn(
-                "size-4 shrink-0 transition-all duration-200 group-hover:scale-110",
-                isActive && "text-white",
-            )} />
-            {!collapsed && <span>{label}</span>}
-            {!collapsed && isActive && (
-                <ChevronRight className="ml-auto size-3 opacity-60" />
-            )}
-        </Link>
-    );
-}
 
 function AdminUserCard({ collapsed }: { collapsed: boolean }) {
     const navigate = useNavigate();
@@ -122,11 +73,21 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                    size="lg"
+                <button
+                    type="button"
+                    aria-label="Abrir menú de administrador"
+                    title={
+                        collapsed
+                            ? isAuthenticated
+                                ? `${user?.name ?? ""} ${user?.lastname ?? ""}`.trim()
+                                : "Invitado"
+                            : undefined
+                    }
                     className={cn(
-                        "rounded-xl border border-border bg-muted/50 hover:bg-muted transition-[background-color,border-color] duration-150 data-[state=open]:bg-muted data-[state=open]:border-primary/30",
-                        collapsed && "justify-center px-2",
+                        "flex items-center rounded-xl border border-sidebar-border bg-sidebar-accent/55 text-left outline-none transition-[background-color,border-color,box-shadow] duration-150 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-amber-400/40 data-[state=open]:bg-sidebar-accent",
+                        collapsed
+                            ? "mx-auto size-11 justify-center p-0"
+                            : "w-full gap-3 px-2.5 py-2.5",
                     )}
                 >
                     <div className="relative shrink-0">
@@ -155,10 +116,10 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
                         </Avatar>
                         <span
                             className={cn(
-                                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background",
+                                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar",
                                 isAuthenticated
                                     ? "bg-emerald-500"
-                                    : "bg-muted-foreground/40",
+                                    : "bg-muted-foreground/50",
                             )}
                         />
                     </div>
@@ -177,7 +138,7 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
                                         : "Sin cuenta"}
                                 </span>
                                 {isAuthenticated && user?.alias && (
-                                    <span className="text-muted-foreground/60 truncate text-xs">
+                                    <span className="text-muted-foreground truncate text-xs">
                                         @{user.alias}
                                     </span>
                                 )}
@@ -185,13 +146,13 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
                             <EllipsisVertical className="ml-auto size-4 text-muted-foreground shrink-0" />
                         </>
                     )}
-                </SidebarMenuButton>
+                </button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent
                 className="w-60 rounded-xl shadow-lg border border-border"
                 side="top"
-                align="end"
+                align={collapsed ? "start" : "end"}
                 sideOffset={8}
             >
                 <DropdownMenuLabel className="p-0 font-normal">
@@ -293,7 +254,7 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
                         className="rounded-lg cursor-pointer gap-2.5 text-rose-500 focus:text-rose-500 focus:bg-rose-500/10"
                     >
                         <LogOut className="h-4 w-4" />
-                        <span>Cerrar Sesión</span>
+                        <span>Cerrar sesión</span>
                     </DropdownMenuItem>
                 </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -302,10 +263,6 @@ function AdminUserCard({ collapsed }: { collapsed: boolean }) {
 }
 
 function ReportsNavItem() {
-    const { state, isMobile, setOpenMobile } = useSidebar();
-    const collapsed = !isMobile && state === "collapsed";
-    const location = useLocation();
-    const isActive = location.pathname === "/admin/reportes";
     const [pendingCount, setPendingCount] = useState(0);
 
     useEffect(() => {
@@ -314,48 +271,18 @@ function ReportsNavItem() {
             .catch(() => {});
     }, []);
 
-    const handleClick = () => {
-        if (isMobile) setOpenMobile(false);
-    };
-
     return (
-        <Link
-            to="/admin/reportes"
-            onClick={handleClick}
-            className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group relative",
-                isActive
-                    ? "bg-gradient-to-r from-amber-500/90 to-amber-500 text-white shadow-sm shadow-amber-500/20"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
-                collapsed && "justify-center px-2",
-            )}
-            title={collapsed ? "Reportes" : undefined}
-        >
-            {!collapsed && isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-white/70" />
-            )}
-            <Flag className={cn(
-                "size-4 shrink-0 transition-all duration-200 group-hover:scale-110",
-                isActive && "text-white",
-            )} />
-            {!collapsed && <span>Reportes</span>}
-            {!collapsed && pendingCount > 0 && (
-                <span className="ml-auto flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold leading-none">
-                    {pendingCount}
-                </span>
-            )}
-            {!collapsed && isActive && (
-                <ChevronRight className="ml-auto size-3 opacity-60" />
-            )}
-        </Link>
+        <SidebarNavItem
+            href="/admin/reportes"
+            icon={Flag}
+            label="Reportes"
+            badge={pendingCount}
+            accent="amber"
+        />
     );
 }
 
 function SuggestionsNavItem() {
-    const { state, isMobile, setOpenMobile } = useSidebar();
-    const collapsed = !isMobile && state === "collapsed";
-    const location = useLocation();
-    const isActive = location.pathname === "/admin/sugerencias";
     const [openCount, setOpenCount] = useState(0);
 
     useEffect(() => {
@@ -364,68 +291,49 @@ function SuggestionsNavItem() {
             .catch(() => {});
     }, []);
 
-    const handleClick = () => {
-        if (isMobile) setOpenMobile(false);
-    };
-
     return (
-        <Link
-            to="/admin/sugerencias"
-            onClick={handleClick}
-            className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 group relative",
-                isActive
-                    ? "bg-gradient-to-r from-amber-500/90 to-amber-500 text-white shadow-sm shadow-amber-500/20"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
-                collapsed && "justify-center px-2",
-            )}
-            title={collapsed ? "Sugerencias" : undefined}
-        >
-            {!collapsed && isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r-full bg-white/70" />
-            )}
-            <MessageSquare className={cn(
-                "size-4 shrink-0 transition-all duration-200 group-hover:scale-110",
-                isActive && "text-white",
-            )} />
-            {!collapsed && <span>Sugerencias</span>}
-            {!collapsed && openCount > 0 && (
-                <span className="ml-auto flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold leading-none">
-                    {openCount}
-                </span>
-            )}
-            {!collapsed && isActive && (
-                <ChevronRight className="ml-auto size-3 opacity-60" />
-            )}
-        </Link>
+        <SidebarNavItem
+            href="/admin/sugerencias"
+            icon={MessageSquare}
+            label="Sugerencias"
+            badge={openCount}
+            accent="amber"
+        />
     );
 }
 
 export function AdminSidebar() {
-    const { state, isMobile } = useSidebar();
+    const { state, isMobile, setOpenMobile } = useSidebar();
     const collapsed = !isMobile && state === "collapsed";
 
     return (
         <Sidebar collapsible="icon">
             <SidebarHeader
-                className={cn("py-5", collapsed ? "items-center px-2" : "px-4")}
+                className={cn(
+                    "h-16 flex-row items-center px-3 py-0",
+                    isMobile && "border-b border-sidebar-border px-4",
+                )}
             >
                 <Link
                     to="/admin/dashboard"
+                    onClick={() => {
+                        if (isMobile) setOpenMobile(false);
+                    }}
+                    title={collapsed ? "Mangalovers Admin" : undefined}
                     className={cn(
-                        "flex items-center gap-2.5 transition-[gap,opacity]",
-                        collapsed && "justify-center",
+                        "flex items-center",
+                        collapsed ? "w-full justify-center" : "gap-2.5",
                     )}
                 >
-                    <div className="flex items-center justify-center size-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 text-white shrink-0 shadow-sm">
-                        <Shield className="size-4" />
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-[0_6px_16px_-6px] shadow-amber-500/60">
+                        <Shield className="size-[18px]" aria-hidden="true" />
                     </div>
                     {!collapsed && (
                         <div className="flex flex-col">
-                            <span className="font-extrabold text-[16px] tracking-tight leading-tight">
+                            <span className="text-base font-extrabold leading-tight tracking-tight">
                                 Mangalovers
                             </span>
-                            <span className="text-[10px] font-semibold text-amber-500 uppercase tracking-widest leading-tight">
+                            <span className="text-[10px] font-semibold uppercase leading-tight tracking-[0.18em] text-amber-500">
                                 Admin
                             </span>
                         </div>
@@ -433,27 +341,29 @@ export function AdminSidebar() {
                 </Link>
             </SidebarHeader>
 
-            <SidebarContent className={cn("px-2", collapsed && "px-1")}>
-                <SidebarGroup>
+            <SidebarContent className="px-3 pt-3">
+                <SidebarGroup className={cn("p-0", !collapsed && "px-0.5")}>
                     {!collapsed && (
-                        <SidebarGroupLabel className="px-3 mb-1 text-[10px] uppercase tracking-widest text-muted-foreground/60 font-semibold">
+                        <SidebarGroupLabel className="mb-2 h-6 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                             Panel de control
                         </SidebarGroupLabel>
                     )}
                     <SidebarGroupContent>
-                        <SidebarMenu className="gap-0.5">
+                        <SidebarMenu className={cn("gap-1", collapsed && "gap-1.5")}>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/dashboard"
                                     icon={LayoutDashboard}
                                     label="Dashboard"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/usuarios"
                                     icon={Users}
                                     label="Usuarios"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
@@ -463,38 +373,43 @@ export function AdminSidebar() {
                                 <ReportsNavItem />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/logs"
                                     icon={ScrollText}
                                     label="Actividad"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/metricas"
                                     icon={BarChart3}
                                     label="Métricas"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/series"
                                     icon={BookOpen}
                                     label="Series"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/anuncios"
                                     icon={Megaphone}
                                     label="Anuncios"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                             <SidebarMenuItem>
-                                <NavItem
+                                <SidebarNavItem
                                     href="/admin/herramientas"
                                     icon={Wrench}
                                     label="Herramientas"
+                                    accent="amber"
                                 />
                             </SidebarMenuItem>
                         </SidebarMenu>
@@ -502,8 +417,8 @@ export function AdminSidebar() {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter className={cn("pb-4", collapsed ? "px-1" : "px-2")}>
-                <div className="mb-3 h-px bg-border mx-1" />
+            <SidebarFooter className="gap-0 px-3 pb-3 pt-2">
+                <div className="mx-auto mb-3 h-px w-full bg-sidebar-border" />
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <AdminUserCard collapsed={collapsed} />
