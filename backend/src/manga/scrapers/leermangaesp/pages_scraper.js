@@ -23,7 +23,7 @@ function buildPagesFromRutas(data) {
     });
 }
 
-async function fetchReaderPages(originalSlug, chapterNumber, retries = 3) {
+export async function fetchReaderPages(originalSlug, chapterNumber, retries = 3) {
     for (let i = 0; i < retries; i++) {
         try {
             const url = `${BASE_URL}/lectura/${originalSlug}/${chapterNumber}/`;

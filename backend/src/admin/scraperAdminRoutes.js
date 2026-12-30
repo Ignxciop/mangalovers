@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middlewares/auth.js";
 import { authorize } from "../middlewares/authorize.js";
 import { validate } from "../utils/validate.js";
-import { updateConfigValidator, providerParamValidator, refillChapterValidator } from "./scraperAdminValidator.js";
+import { updateConfigValidator, providerParamValidator, refillChapterValidator, rescrapeSeriesValidator } from "./scraperAdminValidator.js";
 import {
   handleGetConfig,
   handleUpdateConfig,
@@ -14,6 +14,9 @@ import {
   handleRefillSingleChapter,
   handleScrapeSingleSeries,
   handleFullScrapeSeries,
+  handleStartRescrape,
+  handleGetRescrape,
+  handleCancelRescrape,
 } from "./scraperAdminController.js";
 
 const router = Router();
@@ -28,5 +31,8 @@ router.post("/scraper/refill-pages/:provider", authenticate, authorize("ADMIN"),
 router.post("/scraper/refill-chapter", authenticate, authorize("ADMIN"), refillChapterValidator, validate, handleRefillSingleChapter);
 router.post("/scraper/series/:seriesId", authenticate, authorize("ADMIN"), handleScrapeSingleSeries);
 router.post("/scraper/series/:seriesId/full-scrape", authenticate, authorize("ADMIN"), handleFullScrapeSeries);
+router.post("/scraper/series/:seriesId/rescrape", authenticate, authorize("ADMIN"), rescrapeSeriesValidator, validate, handleStartRescrape);
+router.get("/scraper/series/:seriesId/rescrape", authenticate, authorize("ADMIN"), handleGetRescrape);
+router.delete("/scraper/series/:seriesId/rescrape", authenticate, authorize("ADMIN"), handleCancelRescrape);
 
 export default router;
