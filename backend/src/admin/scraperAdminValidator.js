@@ -33,3 +33,11 @@ export const refillChapterValidator = [
     .toInt()
     .isInt({ min: 1 }).withMessage("chapterId debe ser un entero positivo"),
 ];
+
+export const rescrapeSeriesValidator = [
+  param("seriesId").isInt({ min: 1 }).withMessage("seriesId debe ser un entero positivo").toInt(),
+  body("from").optional().isFloat({ min: 0 }).withMessage("from debe ser un número").toFloat(),
+  body("to").optional().isFloat({ min: 0 }).withMessage("to debe ser un número").toFloat()
+    .custom((to, { req }) => req.body.from === undefined || to >= Number(req.body.from))
+    .withMessage("to no puede ser menor que from"),
+];

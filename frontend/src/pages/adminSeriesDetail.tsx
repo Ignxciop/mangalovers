@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import {
     getAdminSeriesDetail, adminAddAlias, adminDeleteAlias, adminDeleteSeriesRelation,
     adminToggleSeriesVisibility, getSeriesChapters, bulkDeleteChapters, toggleProviderSeries,
-    fullScrapeSeries,
+    fullScrapeSeries, refillSingleChapter,
 } from "@/api/admin";
 import type { AdminSeriesDetail, AdminChapter } from "@/types/admin";
 import { SEO } from "@/components/seo";
@@ -21,6 +21,7 @@ import {
     BookOpen, ChevronLeft, Link2, X, Plus, Trash2, Eye, EyeOff,
     Loader2, RefreshCw,
 } from "lucide-react";
+import { RescrapePanel } from "@/components/RescrapePanel";
 import { CoverImage } from "@/components/coverImage";
 import { cn } from "@/lib/utils";
 import {
@@ -106,6 +107,66 @@ export default function AdminSeriesDetailPage() {
     }, [id]);
 
     useEffect(() => { fetchChapters(); }, [fetchChapters]);
+
+    const [rescrapingId, setRescrapingId] = useState<number | null>(null);
+    const [jobRunning, setJobRunning] = useState(false);
+    const chapterPageRef = useRef(1);
+    chapterPageRef.current = chapterPage;
+    const refreshCurrentPage = useCallback(() => { fetchChapters(chapterPageRef.current); }, [fetchChapters]);
+
+    const handleRescrapeChapter = async (ch: AdminChapter) => {
+        setRescrapingId(ch.id);
+        const label = `Capítulo ${ch.number ?? ch.name}`;
+        try {
+            const res = await refillSingleChapter(ch.id);
+            if (res.data.success) {
+                toast.success(`${label}: ${res.data.pagesCount} páginas`);
+                invalidateSeriesCache();
+                refreshCurrentPage();
+            } else {
+                toast.warning(`${label} sin cambios`, { description: res.data.message });
+            }
+        } catch (e) {
+            const err = e as AxiosError<{ message: string }>;
+            toast.error(err.response?.data?.message ?? "Error al re-scrapear el capítulo");
+        } finally {
+            setRescrapingId(null);
+        }
+    };
+
+    const rescrapeButton = (ch: AdminChapter) => (
+        <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => handleRescrapeChapter(ch)}
+            disabled={jobRunning || rescrapingId !== null}
+            aria-label={`Re-scrapear capítulo ${ch.number ?? ch.name}`}
+            title="Re-scrapear capítulo"
+        >
+            {rescrapingId === ch.id ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+        </Button>
+    );
+
+    const providerBadges = (providers: string[]) =>
+        providers.length === 0 ? (
+            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-muted/50 text-muted-foreground">—</span>
+        ) : (
+            <div className="flex flex-wrap gap-1">
+                {providers.map((p) => (
+                    <span
+                        key={p}
+                        className={cn(
+                            "text-[10px] px-1.5 py-0.5 rounded font-medium",
+                            p === "olympus"
+                                ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                                : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                        )}
+                    >
+                        {p}
+                    </span>
+                ))}
+            </div>
+        );
 
     const handleOrderToggle = () => {
         const next = chapterOrder === "desc" ? "asc" : "desc";
@@ -262,7 +323,7 @@ export default function AdminSeriesDetailPage() {
             <main className="container mx-auto px-4 py-4 flex-1 flex flex-col min-h-0 overflow-x-hidden">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {/* Columna principal */}
-                    <div className="lg:col-span-2 space-y-6">
+                    <div className="lg:col-span-2 space-y-6 min-w-0">
                         {/* Info básica */}
                         <div className="border border-border rounded-xl p-5 space-y-3">
                             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Información</h2>
@@ -301,7 +362,7 @@ export default function AdminSeriesDetailPage() {
                             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Providers</h2>
                             <div className="space-y-2">
                                 {series.providerSeries.map((ps) => (
-                                    <div key={ps.id} className="flex items-center justify-between text-sm">
+                                    <div key={ps.id} className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
                                         <div className="flex items-center gap-3 min-w-0">
                                             <span className={cn(
                                                 "text-xs px-2 py-0.5 rounded-full border font-medium inline-flex items-center gap-1 shrink-0",
@@ -317,7 +378,7 @@ export default function AdminSeriesDetailPage() {
                                             <span className="text-muted-foreground shrink-0">→</span>
                                             <span className="font-mono text-xs truncate">{ps.slug}</span>
                                         </div>
-                                        <div className="flex items-center gap-2 shrink-0 ml-2">
+                                        <div className="flex items-center justify-end gap-2 shrink-0">
                                             <Button
                                                 variant="outline"
                                                 size="sm"
@@ -373,8 +434,8 @@ export default function AdminSeriesDetailPage() {
                             </div>
                         </div>
                         {/* Capítulos */}
-                        <div className="border border-border rounded-xl p-5 space-y-3">
-                            <div className="flex items-center justify-between">
+                        <div className="border border-border rounded-xl p-3 sm:p-5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
                                     Capítulos
                                     <span className="ml-2 font-mono text-xs font-normal opacity-60">({chapterTotal})</span>
@@ -411,6 +472,14 @@ export default function AdminSeriesDetailPage() {
                                 </div>
                             </div>
 
+                            <RescrapePanel
+                                key={series.id}
+                                seriesId={series.id}
+                                totalChapters={chapterTotal}
+                                onRunningChange={setJobRunning}
+                                onFinished={refreshCurrentPage}
+                            />
+
                             {chaptersLoading ? (
                                 <div className="space-y-2">
                                     {Array.from({ length: 5 }).map((_, i) => (
@@ -420,6 +489,33 @@ export default function AdminSeriesDetailPage() {
                             ) : chapters.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">Sin capítulos registrados.</p>
                             ) : (
+                                <>
+                                <ul className="sm:hidden divide-y divide-border">
+                                    {chapters.map((ch) => (
+                                        <li key={ch.id} className={cn("flex items-center gap-3 py-2", selectedIds.has(ch.id) && "bg-primary/10")}>
+                                            <Checkbox
+                                                checked={selectedIds.has(ch.id)}
+                                                onCheckedChange={() => toggleSelect(ch.id)}
+                                                aria-label={`Seleccionar capítulo ${ch.number ?? ch.name}`}
+                                            />
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <p className="truncate text-sm">
+                                                    <span className="mr-2 font-mono text-xs text-muted-foreground">#{ch.number ?? "?"}</span>
+                                                    {ch.name || "—"}
+                                                </p>
+                                                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                                    {providerBadges(ch.providers)}
+                                                    <span className={cn("font-mono", ch.pagesScraped && "text-green-600 dark:text-green-400")}>
+                                                        {ch.pagesCount}p
+                                                    </span>
+                                                    <span>{ch.publishedAt ? new Date(ch.publishedAt).toLocaleDateString() : "—"}</span>
+                                                </div>
+                                            </div>
+                                            {rescrapeButton(ch)}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <div className="hidden sm:block">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -435,6 +531,7 @@ export default function AdminSeriesDetailPage() {
                                             <TableHead className="text-muted-foreground">Provider</TableHead>
                                             <TableHead className="w-14 text-right text-muted-foreground">Págs</TableHead>
                                             <TableHead className="w-24 text-muted-foreground">Fecha</TableHead>
+                                            <TableHead className="w-12"><span className="sr-only">Acciones</span></TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -455,30 +552,10 @@ export default function AdminSeriesDetailPage() {
                                                     #{ch.number ?? "?"}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <span className="truncate block max-w-[300px]">{ch.name || "—"}</span>
+                                                    <span className="truncate block max-w-[220px]">{ch.name || "—"}</span>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {ch.providers.length === 0 ? (
-                                                        <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-muted/50 text-muted-foreground">
-                                                            —
-                                                        </span>
-                                                    ) : (
-                                                        <div className="flex gap-1">
-                                                            {ch.providers.map((p) => (
-                                                                <span
-                                                                    key={p}
-                                                                    className={cn(
-                                                                        "text-[10px] px-1.5 py-0.5 rounded font-medium",
-                                                                        p === "olympus"
-                                                                            ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                                                                            : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-                                                                    )}
-                                                                >
-                                                                    {p}
-                                                                </span>
-                                                            ))}
-                                                        </div>
-                                                    )}
+                                                    {providerBadges(ch.providers)}
                                                 </TableCell>
                                                 <TableCell className={cn(
                                                     "text-right font-mono text-xs tabular-nums",
@@ -489,10 +566,13 @@ export default function AdminSeriesDetailPage() {
                                                 <TableCell className="text-xs text-muted-foreground">
                                                     {ch.publishedAt ? new Date(ch.publishedAt).toLocaleDateString() : "—"}
                                                 </TableCell>
+                                                <TableCell>{rescrapeButton(ch)}</TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
                                 </Table>
+                                </div>
+                                </>
                             )}
 
                             {/* Paginación */}

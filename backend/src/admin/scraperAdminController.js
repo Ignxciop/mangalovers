@@ -1,4 +1,5 @@
 import { ScraperAdminService } from "./scraperAdminService.js";
+import { RescrapeJobService } from "./rescrapeJobService.js";
 import { restartScraperCron } from "../jobs/scraperCron.js";
 
 export async function handleGetConfig(req, res, next) {
@@ -101,4 +102,22 @@ export async function handleRefillSingleChapter(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+
+export async function handleStartRescrape(req, res, next) {
+  try {
+    const { from, to } = req.body ?? {};
+    const data = await RescrapeJobService.start(Number(req.params.seriesId), { from, to });
+    res.status(202).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function handleGetRescrape(req, res) {
+  res.json({ success: true, data: RescrapeJobService.get(Number(req.params.seriesId)) });
+}
+
+export function handleCancelRescrape(req, res) {
+  res.json({ success: true, data: RescrapeJobService.cancel(Number(req.params.seriesId)) });
 }

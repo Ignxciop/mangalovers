@@ -2,10 +2,11 @@ import axios from "axios";
 import * as cheerio from "cheerio";
 import { prisma } from "../config/prisma.js";
 import { runAllScrapers, runSingleProvider, runPagesOnly, isRunning, stopScraper } from "../manga/scrapers/scraper.js";
+import { rescrapeChapter } from "../manga/scrapers/rescrapeChapter.js";
 import { syncGenres } from "../manga/scrapers/syncGenres.js";
 import { processSeriesChapters as processOlympusChapters } from "../manga/scrapers/olympus/chapters_scraper.js";
 import { processSeriesChapters as processLeermangaespChapters } from "../manga/scrapers/leermangaesp/chapters_scraper.js";
-import { processChapterPages as processOlympusPages, fetchOlympusChapterPages } from "../manga/scrapers/olympus/pages_scraper.js";
+import { processChapterPages as processOlympusPages } from "../manga/scrapers/olympus/pages_scraper.js";
 import { processChapterPages as processLeermangaespPages } from "../manga/scrapers/leermangaesp/pages_scraper.js";
 import logger from "../config/logger.js";
 import { normalizeCoverUrl } from "../manga/coverUrl.js";
@@ -435,95 +436,9 @@ export class ScraperAdminService {
   }
 
   static async refillSingleChapter(chapterId) {
-    const chapter = await prisma.chapter.findUnique({
-      where: { id: chapterId },
-      include: {
-        providerChapters: {
-          include: { provider: true },
-          take: 1,
-        },
-      },
-    });
-
-    if (!chapter) {
-      throw Object.assign(new Error(`Capítulo ${chapterId} no encontrado`), { statusCode: 404 });
-    }
-
-    if (chapter.providerChapters.length === 0) {
-      throw Object.assign(new Error(`Capítulo ${chapterId} no tiene ProviderChapter asociado`), { statusCode: 400 });
-    }
-
-    const pc = chapter.providerChapters[0];
-    const providerName = pc.provider.name;
-
-    // Eliminar páginas existentes
-    await prisma.page.deleteMany({ where: { chapterId } });
-
-    let pages = [];
-
-    if (providerName === "olympus") {
-      const ps = await prisma.providerSeries.findFirst({
-        where: { providerId: pc.providerId, seriesId: chapter.seriesId },
-        select: { slug: true },
-      });
-      if (!ps?.slug) {
-        throw Object.assign(new Error(`ProviderSeries slug no encontrado`), { statusCode: 400 });
-      }
-      const chapterSegment = pc.externalName ?? chapter.name;
-      pages = await fetchOlympusChapterPages(ps.slug, chapterSegment);
-
-    } else if (providerName === "leermangaesp") {
-      const ps = await prisma.providerSeries.findFirst({
-        where: { providerId: pc.providerId, seriesId: chapter.seriesId },
-        select: { url: true },
-      });
-      if (!ps?.url) {
-        throw Object.assign(new Error(`ProviderSeries url no encontrado`), { statusCode: 400 });
-      }
-      const originalSlug = ps.url;
-      const chapterNumber = pc.externalId.split("-").slice(1).join("-").replace(/\.0+$/, "");
-      const { data: html } = await axios.get(
-        `${BASE_URL}/lectura/${originalSlug}/${chapterNumber}/`,
-        { timeout: 30000 },
-      );
-      const $ = cheerio.load(html);
-      $("img.manga-image").each((_, el) => {
-        const src = $(el).attr("src");
-        if (src) pages.push(src);
-      });
-      if (pages.length === 0) {
-        const scriptMatch = html.match(/paginasRutas\s*=\s*\[([^\]]+)\]/);
-        if (scriptMatch) {
-          const urls = scriptMatch[1].match(/"([^"]+)"/g);
-          if (urls) {
-            pages = urls.map((u) => {
-              const path = u.replace(/"/g, "");
-              return path.startsWith("http") ? path : `${CDN_URL}${path}`;
-            });
-          }
-        }
-      }
-    } else {
-      throw Object.assign(new Error(`Provider ${providerName} no soportado`), { statusCode: 400 });
-    }
-
-    if (pages.length === 0) {
-      logger.warn({ chapterId, provider: providerName }, "No se encontraron páginas para el capítulo");
-      return { success: false, message: "No se encontraron páginas. El capítulo queda sin páginas.", pagesCount: 0 };
-    }
-
-    await prisma.page.createMany({
-      data: pages.map((url) => ({ url, chapterId })),
-      skipDuplicates: true,
-    });
-
-    await prisma.chapter.update({
-      where: { id: chapterId },
-      data: { pagesScraped: true },
-    });
-
-    logger.info({ chapterId, provider: providerName, pageCount: pages.length }, "Capítulo re-scrapeado manualmente");
-    return { success: true, pagesCount: pages.length, provider: providerName };
+    const result = await rescrapeChapter(chapterId);
+    logger.info({ chapterId, ...result }, "Re-scrape manual de capítulo");
+    return result;
   }
 
   static async refillMissingPages(provider, maxPages = null) {

@@ -177,6 +177,37 @@ export async function refillSingleChapter(chapterId: number) {
     return data;
 }
 
+export interface RescrapeJob {
+    seriesId: number;
+    from: number | null;
+    to: number | null;
+    status: "running" | "done" | "cancelled";
+    cancelling: boolean;
+    total: number;
+    processed: number;
+    ok: number;
+    failed: number;
+    current: number | string | null;
+    errors: { chapter: number | string; error: string }[];
+}
+
+type RescrapeResponse = { success: boolean; data: RescrapeJob | null };
+
+export async function startRescrape(seriesId: number, range: { from?: number; to?: number } = {}) {
+    const { data } = await api.post<RescrapeResponse>(`/admin/scraper/series/${seriesId}/rescrape`, range);
+    return data.data;
+}
+
+export async function getRescrapeStatus(seriesId: number) {
+    const { data } = await api.get<RescrapeResponse>(`/admin/scraper/series/${seriesId}/rescrape`);
+    return data.data;
+}
+
+export async function cancelRescrape(seriesId: number) {
+    const { data } = await api.delete<RescrapeResponse>(`/admin/scraper/series/${seriesId}/rescrape`);
+    return data.data;
+}
+
 export async function scrapeSingleSeries(seriesId: number) {
     const { data } = await api.post<{ success: boolean; data: { seriesId: number; results: { provider: string; status: string; error?: string }[] } }>(
         `/admin/scraper/series/${seriesId}`
