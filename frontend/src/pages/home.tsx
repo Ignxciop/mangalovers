@@ -79,19 +79,19 @@ const StatCard = memo(function StatCard({
     };
 
     return (
-        <div className="flex items-center gap-3 p-4 rounded-xl border border-white/10 dark:border-white/[0.05] bg-card transition-all duration-200 hover:border-brand/20 hover:shadow-[0_0_20px_-8px] hover:shadow-brand/20">
+        <div className="flex flex-col items-start gap-2.5 rounded-xl border border-white/10 bg-card p-3.5 transition-all duration-200 hover:border-brand/20 hover:shadow-[0_0_20px_-8px] hover:shadow-brand/20 sm:flex-row sm:items-center sm:gap-3 sm:p-4 dark:border-white/[0.05]">
             <div
-                className={`flex items-center justify-center size-10 rounded-lg shrink-0 ${colorMap[color]}`}
+                className={`flex size-9 shrink-0 items-center justify-center rounded-lg sm:size-10 ${colorMap[color]}`}
             >
-                <Icon className="size-5" />
+                <Icon className="size-[18px] sm:size-5" />
             </div>
             <div className="min-w-0">
-                <p className="text-xs text-muted-foreground leading-none mb-1">
+                <p className="mb-1 whitespace-nowrap text-[11px] leading-none text-muted-foreground sm:text-xs">
                     {label}
                 </p>
                 <p className="text-xl font-bold leading-none tabular-nums">{value}</p>
                 {sub && (
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="mt-1 text-[11px] text-muted-foreground">
                         {sub}
                     </p>
                 )}
